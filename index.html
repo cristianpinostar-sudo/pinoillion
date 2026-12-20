@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pinoillion: Grand Line Edition</title>
+<style>
+/* Dark glass panels over a full-screen pixel-art scene */
+/* main colors used throughout game */
+:root{--pink:#ff438f;--pink2:#ff8abb;--gold:#ffe0a3;--text:#fff3f8;--muted:#d6c1cc;--glass:rgba(22,10,18,.84);--line:rgba(255,170,210,.25)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#140a10;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+/* full screen background, keep pixels sharp */
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#scene.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-6px,3px)}50%{transform:translate(5px,-4px)}75%{transform:translate(-3px,2px)}}
+.shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(10,4,8,.45) 0%,rgba(10,4,8,0) 18%,rgba(10,4,8,0) 55%,rgba(10,4,8,.55) 100%)}
+/* top bar for location, score, round */
+.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px 0 16px;pointer-events:none}
+.hud>*{pointer-events:auto}
+.logo{font-weight:900;font-size:clamp(24px,3.4vw,36px);letter-spacing:-2px;line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.logo span{color:var(--pink)}
+.place{margin-top:6px;font:700 12px ui-monospace,Menlo,monospace;letter-spacing:1.4px;text-transform:uppercase;text-shadow:0 1px 0 rgba(0,0,0,.7)}
+.place #distance{color:var(--gold)}
+/* progress bar for islands */
+.track{position:relative;margin-top:9px;width:min(280px,42vw);height:10px}
+.track .line{position:absolute;left:0;right:0;top:4px;height:2px;background:rgba(255,255,255,.35)}
+.track .fill{position:absolute;left:0;top:4px;height:2px;width:0;background:var(--gold)}
+.track .dot{position:absolute;top:1px;width:8px;height:8px;margin-left:-4px;border-radius:2px;background:rgba(40,20,30,.85);border:1px solid rgba(255,255,255,.6)}
+.track .dot.on{background:var(--gold);border-color:var(--gold)}
+.stats{display:flex;gap:8px}
+.pill{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:7px 12px;text-align:center;min-width:60px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pill small{display:block;font:700 9px ui-monospace,monospace;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.pill b{font:800 17px ui-monospace,Menlo,monospace;white-space:nowrap}
+.icon{cursor:pointer;min-width:44px;font-weight:900;font-size:18px}
+/* bottom panel so background stays visible */
+.card{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(580px,calc(100% - 24px));max-height:calc(100% - 120px);overflow:auto;background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:20px 22px;box-shadow:0 18px 60px rgba(0,0,0,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.eyebrow{font:700 11px ui-monospace,monospace;letter-spacing:1.6px;text-transform:uppercase;color:var(--pink2);margin:0}
+h1.big{font-size:clamp(28px,4.6vw,42px);letter-spacing:-1.5px;line-height:1.05;margin:8px 0 10px}
+h2{font-size:clamp(20px,3vw,26px);line-height:1.2;letter-spacing:-.5px;margin:6px 0 12px}
+.muted{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 14px}
+.center{text-align:center}
+/* main buttons */
+.primary{background:var(--pink);color:#1a0610;border:0;border-radius:12px;padding:14px 18px;font-weight:800;cursor:pointer;width:100%}
+.primary:hover{background:#ff6aa6}
+.primary:disabled,.mode:disabled{opacity:.45;cursor:default}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 14px;color:var(--muted);cursor:pointer}
+.ghost:hover{color:#fff;border-color:var(--pink2)}
+button:focus-visible,input:focus{outline:2px solid var(--pink2);outline-offset:2px}
+.modes{display:grid;gap:8px}
+.mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:12px 16px;cursor:pointer;font-weight:800}
+.mode:hover{border-color:var(--pink2)}
+.mode.primary{background:var(--pink);color:#1a0610;border:0}
+.mode small{display:block;font-weight:400;font-size:12px;opacity:.8;margin-top:2px}
+/* timer bar turns red near end */
+.timer{height:5px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden;margin:-4px 0 14px}
+.timer div{height:100%;width:100%;background:linear-gradient(90deg,#c52f73,#ff8abb)}
+.timer.urgent div{background:#ff5164}
+.row{display:flex;justify-content:space-between;align-items:center}
+.time{font:800 20px ui-monospace,monospace}
+/* letter restriction shown above answer box */
+.rule{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;background:rgba(255,67,143,.12);border:1px solid rgba(255,67,143,.4);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.rule b{font-size:20px;color:#ffc0dc}
+.rule small{color:var(--muted);font-size:12px}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;background:rgba(0,0,0,.45);border:1px solid rgba(255,170,210,.35);border-radius:12px;padding:14px;font-size:18px}
+form .primary{width:auto;white-space:nowrap}
+/* feedback, hints, spelling suggestions */
+.feedback{margin:10px 0 0;font-size:14px;color:#ffb3d1}
+.feedback:empty,.hintText:empty,.extra:empty{display:none}
+.hintText{margin:10px 0 0;font:700 15px ui-monospace,monospace;color:var(--gold);letter-spacing:2px}
+.suggest{display:block;width:100%;margin-top:10px;text-align:left;background:rgba(255,224,163,.12);border:1px solid var(--gold);border-radius:12px;padding:10px 14px;color:var(--gold);cursor:pointer;font-weight:700}
+.suggest small{display:block;font-weight:400;color:var(--muted);margin-top:3px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}
+/* rarity score reveal */
+.tier{font-weight:900;text-transform:uppercase;letter-spacing:3px;font-size:clamp(22px,3.5vw,30px)}
+.points{font:900 clamp(44px,8vw,68px) ui-monospace,monospace;letter-spacing:-3px;line-height:1;margin:6px 0}
+.extra{font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 12px}
+.extra div+div{margin-top:4px}
+.row2{display:flex;gap:8px;margin-top:8px}
+.row2 .ghost{flex:1}
+.pop{animation:pop .45s cubic-bezier(.2,.9,.25,1.4)}
+@keyframes pop{from{transform:scale(.8);opacity:.2}to{transform:scale(1);opacity:1}}
+/* shows previous answers */
+.chain{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chain:empty{display:none}
+.tile{border:1px solid var(--tier);color:var(--tier);padding:4px 8px;border-radius:7px;font-size:12px}
+.tile b{margin-left:5px}
+.toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;white-space:nowrap}
+.toast small{display:block;font:700 12px ui-monospace,monospace;letter-spacing:3px;text-transform:uppercase}
+.toast b{display:block;font-weight:900;font-size:clamp(30px,6vw,60px);letter-spacing:-1px;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+.toast.show{animation:toast 2.6s ease forwards}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,10px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+/* help menu styling */
+dialog{max-width:620px;width:calc(100% - 24px);max-height:85vh;background:#1d0f18;color:var(--text);border:1px solid var(--line);border-radius:20px;padding:22px 24px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:18px 0 6px;font-size:15px}
+dialog ul{margin:0;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.55}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:8px}
+td{padding:4px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-family:ui-monospace,monospace}
+.best{margin:12px 0 0;font-size:13px;color:var(--gold)}
+.bank{margin:6px 0 0;font-size:12px;color:var(--muted)}
+[hidden]{display:none!important}
+/* smaller layout for phones */
+@media (max-width:600px){.track{width:40vw}.pill{min-width:46px;padding:6px 8px}.card{padding:16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.toast.show{opacity:1}}
+</style>
+</head>
+<body>
+<!-- canvas for moving pixel background -->
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="shade"></div>
+
+<!-- top bar with distance, score, controls -->
+<header class="hud">
+  <div>
+    <div class="logo">pinoillion<span>.</span></div>
+    <div class="place"><span id="place">Foosha Village</span> &middot; <span id="distance">0 m</span></div>
+    <div class="track" id="track"><div class="line"></div><div class="fill" id="trackFill"></div></div>
+  </div>
+  <div class="stats">
+    <div class="pill"><small>Round</small><b id="round">-</b></div>
+    <div class="pill"><small>Score</small><b id="score">0</b></div>
+    <button class="pill icon" id="mute" type="button" aria-label="Sound on or off">&#128266;</button>
+    <button class="pill icon" id="helpBtn" type="button" aria-label="How to play">?</button>
+  </div>
+</header>
+
+<!-- shows new island name when reached -->
+<div class="toast" id="toast" aria-live="polite"><small>Now entering</small><b id="toastName"></b></div>
+
+<!-- main game panel -->
+<main class="card">
+  <!-- starting menu, pick game mode -->
+  <section id="start">
+    <p class="eyebrow">Chain trivia on the Grand Line</p>
+    <h1 class="big">How rare can you go?</h1>
+    <p class="muted">Answer each question with something that fits. Your answer sets the next letter rule. The more niche your answer, the more points and the farther Pino launches.</p>
+    <div class="modes">
+      <button class="mode primary" id="modeClassic" type="button">Classic Voyage &#8629;<small>7 rounds &middot; 30 s each &middot; reach Laugh Tale to win</small></button>
+      <button class="mode" id="modeDaily" type="button">Daily Dive<small id="dailyNote">Same seeded voyage for everyone today</small></button>
+      <button class="mode" id="modeInfinite" type="button">Infinite Sea<small>Endless rounds &middot; dock whenever you want</small></button>
+    </div>
+    <p class="best" id="best"></p>
+    <p class="bank" id="bankInfo"></p>
+  </section>
+
+  <!-- active round, question and input -->
+  <section id="play" hidden>
+    <div class="timer" id="timer"><div id="timerBar"></div></div>
+    <div class="row"><p class="eyebrow" id="catTag">Category</p><span class="time" id="time">30</span></div>
+    <h2 id="question"></h2>
+    <div class="rule"><b id="restriction"></b><small id="ruleSource"></small></div>
+    <form id="guessForm" autocomplete="off">
+      <input id="answer" aria-label="Your answer" placeholder="Type your answer..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="80">
+      <button class="primary" id="submit" type="submit">Go &#8629;</button>
+    </form>
+    <p class="feedback" id="feedback" role="status"></p>
+    <p class="hintText" id="hintText"></p>
+    <button class="suggest" id="suggest" type="button" hidden></button>
+    <!-- extra options during round -->
+    <div class="actions">
+      <button class="ghost" id="hint" type="button">Hint (&frac12; pts)</button>
+      <button class="ghost" id="houseRule" type="button" hidden>Count it anyway (+10)</button>
+      <button class="ghost" id="skip" type="button">Skip</button>
+      <button class="ghost" id="dock" type="button" hidden>Dock (end run)</button>
+    </div>
+  </section>
+
+  <!-- shows points after each answer -->
+  <section id="reveal" class="center" hidden>
+    <p class="eyebrow" id="revealLabel"></p>
+    <h2 id="revealWord"></h2>
+    <div class="tier" id="revealTier"></div>
+    <div class="points" id="revealPoints"></div>
+    <p class="muted" id="revealNote"></p>
+    <div class="extra" id="revealExtra"></div>
+    <button class="primary" id="next" type="button">Next round &#8629;</button>
+    <div class="row2"><button class="ghost" id="dockReveal" type="button" hidden>Dock (end run)</button></div>
+  </section>
+
+  <!-- final score once voyage ends -->
+  <section id="result" class="center" hidden>
+    <p class="eyebrow" id="resultEyebrow">Voyage complete</p>
+    <h2 id="finalPlace"></h2>
+    <div class="points" id="finalScore"></div>
+    <p class="muted" id="finalText"></p>
+    <button class="primary" id="restart" type="button">Sail again &#8629;</button>
+    <div class="row2">
+      <button class="ghost" id="share" type="button">Share result</button>
+      <button class="ghost" id="menu" type="button">Main menu</button>
+    </div>
+  </section>
+
+  <!-- keeps track of past answers -->
+  <div class="chain" id="chain"></div>
+</main>
+
+<!-- instructions and scoring info -->
+<dialog id="help" aria-labelledby="helpTitle">
+  <p class="eyebrow">How to play</p>
+  <h2 id="helpTitle">Sail the Grand Line</h2>
+  <ul>
+    <li><b>Classic Voyage:</b> 7 rounds, 30 seconds each. Reach Laugh Tale (420 pts) to win.</li>
+    <li><b>Daily Dive:</b> a voyage seeded by today's date. Your first attempt is saved; replays are practice.</li>
+    <li><b>Infinite Sea:</b> rounds never end and the islands loop. Dock whenever you like.</li>
+    <li>No lives. Wrong guesses just mean try again. Skipping or running out of time scores 0 and breaks the chain.</li>
+    <li><b>Chain rule:</b> your answer sets the next rule: start with its last letter, contain its middle letter, or start with its first letter. Impossible rules get swapped for playable ones.</li>
+    <li><b>Did you mean?</b> Typos and sound-alike spellings get a suggestion. Press Enter again (or tap it) to accept.</li>
+    <li><b>Shortcuts:</b> last names for people ("Ohtani") and short names ("Everest").</li>
+    <li><b>Niche scoring:</b> each answer scores 10 to 100 based on how few people viewed its Wikipedia page in the last 30 days (about 300,000 views = 10 pts, 1,000 or fewer = 100 pts). Answers from the built-in lists blend their curated rarity with those views. Offline, the curated rarity is used.</li>
+    <li><b>Tough-letter bonus:</b> up to +20 when the rule gives you a hard letter (Q, X, Z, J...).</li>
+    <li><b>Rare streak:</b> back-to-back Rare-or-better answers earn +10, +20, then +30.</li>
+    <li><b>Hint:</b> shows the first letter and length of a rare answer. Half rarity points.</li>
+    <li><b>Count it anyway:</b> honor-system 10 points for real answers the game missed.</li>
+  </ul>
+  <h3>Rarity tiers (by points)</h3>
+  <table id="tierTable"></table>
+  <h3>The voyage</h3>
+  <p class="muted">Every point launches Pino 10 m.</p>
+  <table id="placeTable"></table>
+  <button class="primary" id="closeHelp" type="button">Back to the game</button>
+</dialog>
+
+<script>
+'use strict';
+/* =========================================================================
+   PINOILLION: Grand Line Edition (CHEE 205 final project). One single file.
+     1. Question pack                  7. Game flow (modes, rounds, scoring)
+     2. Settings, tiers, locations     8. Screen / UI helpers
+     3. Text helpers                   9. Sound effects
+     4. Build the question database   10. Pixel-art scene
+     5. Chain rules + autocorrect     11. Event listeners & start-up
+     6. Online check + niche scoring (Wikipedia)
+   ========================================================================= */
+
+/* ===== 1. QUESTION PACK ===================================================
+   cat    : category label            prompt : the question
+   a      : answers 'common / uncommon / rare / deep cut / pinoillion'
+            (tiers split by "/", answers by ","). Avoid apostrophes.
+   need   : words Wikipedia must use for a valid answer (description, first
+            sentences or categories). also = extra required words. not = banned.
+   ctx    : (optional) topic words added to the Wikipedia search
+   people : true lets last names work ("ohtani")                            */
+const PINO_QUESTIONS = [
+/* ---------- GEOGRAPHY ---------- */
+{ cat:'Geography', prompt:'Name a country in Africa.', need:'country|nation|state|kingdom|republic', also:'africa',
+  a:'egypt,nigeria,south africa,kenya,morocco / ethiopia,ghana,algeria,tunisia,uganda,tanzania,senegal,cameroon,zimbabwe,zambia,angola,libya,sudan,somalia,madagascar,rwanda,namibia,botswana,mali,ivory coast,congo / eritrea,djibouti,gabon,lesotho,eswatini,malawi,mozambique,niger,chad,mauritania,burkina faso,sierra leone,liberia,togo,benin,guinea,gambia,cape verde,seychelles,mauritius,south sudan,burundi / comoros,sao tome and principe,equatorial guinea,guinea bissau,central african republic / western sahara,somaliland' },
+{ cat:'Geography', prompt:'Name a country in Europe.', need:'country|nation|state|kingdom|principality|republic', also:'europe',
+  a:'france,germany,italy,spain,england,united kingdom / portugal,greece,netherlands,belgium,sweden,norway,poland,ireland,switzerland,austria,denmark,finland,ukraine,russia,iceland,scotland,croatia,hungary,czech republic,wales / estonia,latvia,lithuania,slovakia,slovenia,serbia,bulgaria,romania,albania,belarus,moldova,montenegro,bosnia and herzegovina,north macedonia,malta,cyprus,luxembourg,kosovo / liechtenstein,andorra,san marino,monaco / vatican city,faroe islands,transnistria,aland islands' },
+{ cat:'Geography', prompt:'Name a country in Asia.', need:'country|nation|state|kingdom|republic', also:'asia|middle east',
+  a:'china,japan,india,south korea / thailand,vietnam,philippines,indonesia,malaysia,singapore,pakistan,bangladesh,nepal,sri lanka,mongolia,north korea,taiwan,iran,iraq,israel,saudi arabia,afghanistan,kazakhstan,cambodia,myanmar,laos,turkey / bhutan,brunei,maldives,uzbekistan,kyrgyzstan,tajikistan,turkmenistan,oman,qatar,bahrain,kuwait,yemen,jordan,lebanon,syria,timor leste / palestine,armenia,azerbaijan,georgia / abkhazia,nagorno karabakh' },
+{ cat:'Geography', prompt:'Name a country that borders China.', ctx:'country', need:'country|nation|state|kingdom|republic', also:'china',
+  a:'india,russia,north korea / mongolia,vietnam,pakistan,nepal,kazakhstan,myanmar,laos / bhutan,afghanistan,kyrgyzstan,tajikistan' },
+{ cat:'Geography', prompt:'Name a US state.', need:'u\\.?s\\.? state|states of the united states|state of the united states',
+  a:'california,texas,florida,new york / arizona,ohio,georgia,washington,colorado,nevada,oregon,michigan,illinois,pennsylvania,virginia,hawaii,alaska,utah,tennessee,louisiana,massachusetts,new jersey,north carolina,kentucky,minnesota,missouri,alabama / montana,idaho,iowa,kansas,nebraska,maine,vermont,oklahoma,arkansas,mississippi,indiana,wisconsin,maryland,connecticut,south carolina,new mexico,new hampshire / wyoming,north dakota,south dakota,delaware,rhode island,west virginia' },
+{ cat:'Geography', prompt:'Name a capital city (of a country or a US state).', need:'capital',
+  a:'london,paris,tokyo,washington dc,rome / berlin,madrid,beijing,moscow,ottawa,canberra,cairo,athens,dublin,lisbon,seoul,bangkok,manila,mexico city,buenos aires,nairobi,vienna,oslo,stockholm,amsterdam,havana,lima,bogota,jakarta,new delhi,phoenix,austin,sacramento / reykjavik,helsinki,copenhagen,wellington,kathmandu,hanoi,doha,riyadh,addis ababa,accra,dakar,rabat,quito,montevideo,tbilisi,yerevan,baku,astana,tashkent,ulaanbaatar,juneau,boise,santa fe,honolulu / thimphu,ouagadougou,bishkek,dushanbe,ashgabat,antananarivo,nouakchott,windhoek,gaborone,kigali,asmara,montpelier,pierre / ngerulmud,funafuti,tarawa,honiara,majuro,palikir,yaren' },
+{ cat:'Geography', prompt:'Name an island.', need:'island|archipelago|atoll|isle',
+  a:'hawaii,greenland,madagascar,iceland / bali,sicily,cuba,jamaica,tasmania,borneo,sumatra,java,crete,sardinia,ireland,puerto rico,maui,oahu,cyprus,malta,luzon,mindanao,palawan,cebu / corsica,santorini,mykonos,capri,ibiza,mallorca,tenerife,madeira,zanzibar,svalbard,bora bora,tahiti,okinawa,hokkaido,easter island,boracay,siargao,bohol / socotra,lord howe island,batanes,siquijor,isle of skye,orkney,lofoten,camiguin / bouvet island,tristan da cunha,pitcairn islands,clipperton island,surtsey,north sentinel island' },
+{ cat:'Geography', prompt:'Name a river.', need:'river|tributary',
+  a:'amazon river,nile river,mississippi river / colorado river,rio grande,thames,seine,danube,yangtze river,ganges,mekong river,hudson river,missouri river,rhine,volga,tigris,euphrates,congo river / yellow river,indus river,ohio river,tiber,jordan river,niger river,zambezi river,orinoco river,columbia river,snake river,yukon river / salt river,gila river,santa cruz river,pasig river,irrawaddy river,ob river,lena river,amur river,limpopo river / cano cristales,roe river,reprua river' },
+{ cat:'Geography', prompt:'Name a mountain or volcano.', ctx:'mountain volcano', need:'mountain|volcano|peak|massif|summit',
+  a:'mount everest,mount fuji / k2,mount kilimanjaro,mont blanc,matterhorn,denali,mount rainier,mount saint helens,mount vesuvius,mount etna,pikes peak,mount whitney,kilauea,mauna loa,mount olympus / mount elbrus,aconcagua,annapurna,kangchenjunga,mount pinatubo,mayon volcano,taal volcano,mount apo,krakatoa,mount ararat,table mountain,ben nevis,half dome,mount lemmon / vinson massif,mount erebus,nanga parbat,lhotse,makalu,mount kosciuszko,mount roraima,ojos del salado,aoraki,mount kailash / mount thor,chimborazo,mount wycheproof,olympus mons' },
+{ cat:'Geography', prompt:'Name a city in Japan.', need:'city|town|village|capital', also:'japan|prefecture',
+  a:'tokyo,osaka,kyoto / hiroshima,nagasaki,yokohama,sapporo,nagoya,kobe,fukuoka,nara,sendai / kawasaki,kitakyushu,kagoshima,kanazawa,nikko,hakone,kamakura,naha,hakodate,niigata,shizuoka,okayama,kumamoto / takayama,kurashiki,beppu,otaru,matsumoto,himeji,toyama,akita,aomori / tsuruoka,yubari,iwakuni,chichibu,abashiri' },
+
+/* ---------- HISTORY ---------- */
+{ cat:'History', prompt:'Name a US president.', need:'president of the united states', people:true,
+  a:'george washington,abraham lincoln,barack obama,donald trump,joe biden / john f kennedy,thomas jefferson,franklin d roosevelt,theodore roosevelt,ronald reagan,bill clinton,george w bush,richard nixon,jimmy carter,john adams,andrew jackson,ulysses s grant,dwight eisenhower,harry truman,woodrow wilson / james madison,james monroe,lyndon b johnson,george h w bush,gerald ford,herbert hoover,calvin coolidge,william mckinley,grover cleveland,john quincy adams,james k polk,william howard taft / martin van buren,william henry harrison,john tyler,zachary taylor,millard fillmore,franklin pierce,james buchanan,andrew johnson,rutherford b hayes,james garfield,chester arthur,benjamin harrison,warren g harding' },
+{ cat:'History', prompt:'Name an empire or dynasty.', ctx:'empire dynasty', need:'empire|dynasty|caliphate|sultanate|kingdom|khanate|shogunate',
+  a:'roman empire,british empire / ottoman empire,mongol empire,aztec empire,inca empire,persian empire,byzantine empire,ming dynasty,qing dynasty,han dynasty,tang dynasty,mughal empire / mali empire,songhai empire,khmer empire,holy roman empire,achaemenid empire,maurya empire,gupta empire,abbasid caliphate,umayyad caliphate,tokugawa shogunate,joseon dynasty,song dynasty,yuan dynasty,zhou dynasty,shang dynasty / srivijaya,majapahit,sassanid empire,seleucid empire,kingdom of kush,ashanti empire,benin empire,timurid empire,golden horde,vijayanagara empire,chola dynasty / kanem empire,kingdom of aksum,xia dynasty,maratha empire,kingdom of mapungubwe' },
+{ cat:'History', prompt:'Name a war or battle.', ctx:'war battle', need:'war|battle|siege|conflict|invasion|rebellion|uprising',
+  a:'world war ii,world war i,civil war / vietnam war,korean war,cold war,american revolution,war of 1812,battle of gettysburg,battle of waterloo,battle of hastings,pearl harbor,d day,trojan war,crusades,gulf war / hundred years war,thirty years war,seven years war,crimean war,boer war,opium wars,battle of thermopylae,battle of marathon,battle of stalingrad,battle of midway,battle of the bulge,battle of agincourt,battle of little bighorn,punic wars,peloponnesian war,wars of the roses,boxer rebellion / battle of cannae,battle of lepanto,battle of sekigahara,battle of adwa,battle of mactan,battle of tours,battle of salamis,battle of gaugamela,russo japanese war,taiping rebellion,philippine american war / great emu war,pig war,pastry war,war of jenkins ear,anglo zanzibar war,football war,war of the bucket,war of the stray dog,kettle war,toledo war,battle of karansebes' },
+{ cat:'History', prompt:'Name a king, queen, emperor, or pharaoh.', ctx:'monarch ruler', need:'king|queen|monarch|emperor|empress|pharaoh|tsar|sultan|shah|khan|ruler', people:true,
+  a:'cleopatra,queen elizabeth ii,henry viii,napoleon,queen victoria / tutankhamun,ramses ii,julius caesar,augustus,nero,charlemagne,louis xiv,marie antoinette,king charles iii,genghis khan,catherine the great,peter the great,richard the lionheart / hatshepsut,akhenaten,nefertiti,caligula,marcus aurelius,justinian,suleiman the magnificent,kublai khan,montezuma,mansa musa,ivan the terrible,akbar,shah jahan,cyrus the great,xerxes,hammurabi / ashurbanipal,nebuchadnezzar,sargon of akkad,wu zetian,basil ii,menelik ii,shaka zulu,zenobia,boudica,emperor meiji,puyi / khufu,ur nammu,tamar of georgia,piye,ezana of axum' },
+{ cat:'History', prompt:'Name an explorer or space traveler.', ctx:'explorer', need:'explorer|navigator|conquistador|aviator|astronaut|cosmonaut|mountaineer|traveller|traveler', people:true,
+  a:'christopher columbus,neil armstrong / marco polo,ferdinand magellan,james cook,amelia earhart,vasco da gama,buzz aldrin,hernan cortes,francisco pizarro,leif erikson,sacagawea,ponce de leon / roald amundsen,ernest shackleton,edmund hillary,tenzing norgay,zheng he,ibn battuta,yuri gagarin,sally ride,david livingstone,henry hudson,jacques cartier,amerigo vespucci,john glenn,francis drake / matthew henson,abel tasman,bartolomeu dias,robert falcon scott,valentina tereshkova,juan sebastian elcano,samuel de champlain / ahmad ibn majid,xuanzang,pytheas,isabella bird,ynes mexia' },
+{ cat:'History', prompt:'Name a philosopher.', need:'philosopher', people:true,
+  a:'socrates,plato,aristotle,confucius / immanuel kant,friedrich nietzsche,rene descartes,john locke,karl marx,jean paul sartre,thomas hobbes,niccolo machiavelli,david hume,laozi,voltaire,jean jacques rousseau,simone de beauvoir,seneca / epicurus,diogenes,pythagoras,heraclitus,baruch spinoza,soren kierkegaard,arthur schopenhauer,ludwig wittgenstein,hannah arendt,michel foucault,albert camus,mencius,zhuangzi,avicenna,thomas aquinas,john stuart mill / parmenides,zeno of elea,hypatia,averroes,al farabi,nagarjuna,adi shankara,mozi,xunzi,boethius / empedocles,anaximander,thales,wang yangming,han feizi,ibn khaldun,ramon llull' },
+
+/* ---------- ANIMALS ---------- */
+{ cat:'Animals', prompt:'Name a bird.', need:'bird|parrot|owl|eagle|hawk|falcon|duck|goose|songbird|seabird|penguin|finch|pigeon|dove|heron|hummingbird|woodpecker|passerine|crane|stork|vulture|gull|warbler|sparrow|corvid',
+  a:'eagle,penguin,chicken,duck,owl,parrot / flamingo,peacock,ostrich,emu,pelican,hummingbird,woodpecker,toucan,crow,raven,robin,cardinal,blue jay,pigeon,seagull,swan,goose,turkey,falcon,hawk,vulture,condor,roadrunner,puffin,albatross,heron,stork,macaw,cockatoo,kingfisher / kiwi,cassowary,kookaburra,hornbill,quetzal,philippine eagle,harpy eagle,secretary bird,lyrebird,bird of paradise,frigatebird,ibis,loon,oriole,magpie,cormorant,kestrel,osprey,snowy owl / potoo,kea,takahe,bowerbird,oilbird,hammerkop,cactus wren,gila woodpecker,tinamou,cock of the rock / shoebill,hoatzin,kakapo,sword billed hummingbird,horned screamer,lammergeier,wrybill,kagu' },
+{ cat:'Animals', prompt:'Name a mammal.', need:'mammal|rodent|primate|bat|whale|dolphin|marsupial|ungulate|carnivoran|antelope|deer|monkey|ape|lemur|felid|canid|bear|seal|mustelid|shrew|hedgehog|rabbit|bovid|cattle',
+  a:'dog,cat,lion,tiger,elephant,horse,cow / giraffe,zebra,bear,wolf,fox,kangaroo,koala,panda,gorilla,chimpanzee,cheetah,leopard,hippo,rhino,camel,moose,bat,otter,raccoon,squirrel,sloth / capybara,pangolin,platypus,narwhal,tapir,okapi,wombat,armadillo,anteater,lemur,meerkat,red panda,manatee,wolverine,honey badger,javelina,ocelot,caracal,serval,fennec fox / quokka,aye aye,fossa,numbat,dugong,binturong,markhor,takin,aardwolf,star nosed mole,maned wolf,proboscis monkey,dhole / saiga,solenodon,babirusa,saola,vaquita,pink fairy armadillo,olinguito,colugo,tamaraw,chevrotain,hutia' },
+{ cat:'Animals', prompt:'Name a sea creature.', ctx:'marine animal', need:'fish|shark|eel|whale|dolphin|octopus|squid|jellyfish|crab|lobster|shrimp|mollusc|mollusk|crustacean|coral|marine|starfish|echinoderm|cetacean|cnidarian|sponge',
+  a:'shark,whale,dolphin,octopus,jellyfish / clownfish,stingray,seahorse,starfish,squid,crab,lobster,shrimp,sea turtle,orca,seal,walrus,swordfish,tuna,salmon,eel,manta ray,great white shark,hammerhead shark,coral,clam,oyster / beluga,cuttlefish,nautilus,mantis shrimp,anglerfish,blobfish,pufferfish,lionfish,moray eel,sea cucumber,sea urchin,horseshoe crab,whale shark,giant squid,box jellyfish / nudibranch,hagfish,oarfish,mola mola,coelacanth,vampire squid,dumbo octopus,goblin shark,frilled shark,greenland shark,leafy sea dragon,giant isopod,japanese spider crab,mimic octopus / sea pig,yeti crab,barreleye,sarcastic fringehead,bobbit worm,christmas tree worm,tripod fish,handfish,sea butterfly' },
+{ cat:'Animals', prompt:'Name a reptile or amphibian.', ctx:'reptile amphibian', need:'reptile|lizard|snake|turtle|tortoise|crocodil|alligator|gecko|iguana|skink|chameleon|viper|cobra|python|boa|amphibian|frog|toad|salamander|newt|caecilian|squamate',
+  a:'snake,turtle,frog,crocodile,alligator / lizard,iguana,gecko,chameleon,tortoise,cobra,python,rattlesnake,anaconda,toad,salamander,komodo dragon,king cobra,black mamba / gila monster,bearded dragon,horned lizard,thorny devil,axolotl,newt,caiman,sidewinder,poison dart frog,glass frog,frilled lizard,leatherback,galapagos tortoise,copperhead,coral snake,chuckwalla / tuatara,gharial,hellbender,mudpuppy,taipan,boomslang,gaboon viper,olm,goliath frog,surinam toad,basilisk lizard,sonoran desert toad,matamata / caecilian,purple frog,hairy frog,pig nosed turtle,armadillo girdled lizard,satanic leaf tailed gecko,bushmaster' },
+{ cat:'Animals', prompt:'Name an insect, spider, or other bug.', ctx:'insect spider', need:'insect|beetle|butterfly|moth|ant|bee|wasp|hornet|fly|mosquito|bug|spider|arachnid|scorpion|tick|mite|cricket|grasshopper|dragonfly|cicada|mantis|termite|cockroach|centipede|millipede|arthropod',
+  a:'ant,bee,butterfly,spider,mosquito,fly / ladybug,dragonfly,grasshopper,cricket,beetle,moth,wasp,cockroach,termite,firefly,caterpillar,scorpion,tarantula,black widow,praying mantis,flea,tick,centipede,hornet,monarch butterfly / cicada,stick insect,dung beetle,stag beetle,rhinoceros beetle,leafcutter ant,army ant,earwig,silverfish,weevil,brown recluse,wolf spider,jumping spider,luna moth,katydid,locust / tarantula hawk,bullet ant,hercules beetle,goliath beetle,atlas moth,orchid mantis,peacock spider,bombardier beetle,honeypot ant,velvet ant,trapdoor spider,goliath birdeater,antlion,dobsonfly / vinegaroon,treehopper,thrips,springtail,caddisfly,stonefly,scorpionfly,snakefly,cochineal,fig wasp,jewel wasp' },
+{ cat:'Animals', prompt:'Name a dinosaur or prehistoric creature.', ctx:'dinosaur prehistoric', need:'dinosaur|pterosaur|extinct|prehistoric|fossil|ichthyosaur|plesiosaur|theropod|sauropod|ceratopsian|mammoth',
+  a:'tyrannosaurus rex,velociraptor,triceratops / stegosaurus,brachiosaurus,brontosaurus,diplodocus,pterodactyl,spinosaurus,ankylosaurus,woolly mammoth,saber toothed tiger,megalodon,dodo / allosaurus,parasaurolophus,iguanodon,carnotaurus,giganotosaurus,dilophosaurus,mosasaurus,pteranodon,trilobite,ammonite,dire wolf,mastodon,utahraptor,argentinosaurus,deinonychus,pachycephalosaurus / therizinosaurus,quetzalcoatlus,archaeopteryx,dimetrodon,microraptor,baryonyx,edmontosaurus,maiasaura,protoceratops,styracosaurus,glyptodon,megatherium,terror bird,haast eagle,dunkleosteus,tiktaalik,moa / anomalocaris,hallucigenia,opabinia,helicoprion,livyatan,paraceratherium,nigersaurus,amargasaurus,sonorasaurus,arthropleura,meganeura',
+  aliases:{ 't rex':'tyrannosaurus rex', 'trex':'tyrannosaurus rex', 'raptor':'velociraptor' } },
+{ cat:'Animals', prompt:'Name a dog breed.', need:'dog breed|breed of dog|hound|terrier|spaniel|retriever|sheepdog',
+  aliases:{ 'lab':'labrador retriever', 'labrador':'labrador retriever', 'pitbull':'pit bull', 'siberian husky':'husky', 'doberman pinscher':'doberman', 'xolo':'xoloitzcuintle', 'sheltie':'shetland sheepdog' },
+  a:'labrador retriever,golden retriever,german shepherd,poodle,bulldog,chihuahua / beagle,husky,pug,dachshund,rottweiler,boxer,corgi,shih tzu,great dane,doberman,border collie,pomeranian,yorkshire terrier,french bulldog,pit bull,dalmatian,greyhound,maltese,cocker spaniel,australian shepherd / akita,shiba inu,samoyed,basset hound,bloodhound,bernese mountain dog,saint bernard,newfoundland,chow chow,whippet,weimaraner,vizsla,papillon,bichon frise,schnauzer,jack russell terrier,boston terrier,shar pei,alaskan malamute,irish wolfhound,shetland sheepdog / basenji,xoloitzcuintle,komondor,puli,borzoi,saluki,afghan hound,leonberger,keeshond,bedlington terrier,lagotto romagnolo,azawakh,mudi,aspin / norwegian lundehund,catalburun,thai ridgeback,kai ken,peruvian inca orchid,dandie dinmont terrier,otterhound,lancashire heeler,stabyhoun' },
+{ cat:'Animals', prompt:'Name a cat breed.', need:'cat breed|breed of (domestic )?cat|cat breeds',
+  a:'persian,siamese,maine coon / bengal,ragdoll,sphynx,british shorthair,scottish fold,russian blue,abyssinian,american shorthair,burmese,himalayan,norwegian forest cat / birman,devon rex,cornish rex,exotic shorthair,oriental shorthair,savannah,siberian,tonkinese,turkish angora,turkish van,manx,egyptian mau,bombay / chartreux,korat,singapura,laperm,somali,ocicat,balinese,havana brown,japanese bobtail,american curl,selkirk rex,toyger / khao manee,sokoke,lykoi,kurilian bobtail,chausie,serengeti,minuet,peterbald,ukrainian levkoy' },
+
+/* ---------- VIDEO GAMES ---------- */
+{ cat:'Video Games', prompt:'Name a Pokemon.', need:'pokemon',
+  a:'pikachu,charizard,eevee,mewtwo,bulbasaur,squirtle,charmander / jigglypuff,snorlax,psyduck,magikarp,gyarados,gengar,lucario,dragonite,meowth,ditto,lapras,greninja,rayquaza,lugia,umbreon,mew,togepi,sylveon,garchomp,blastoise,venusaur,arcanine,vaporeon,onix,machamp,alakazam / mimikyu,piplup,bidoof,wooper,slowpoke,gardevoir,blaziken,tyranitar,scizor,metagross,absol,celebi,jirachi,arceus,darkrai,zoroark,dragapult,corviknight,wobbuffet,sudowoodo,mudkip,torchic,treecko / spinda,luvdisc,stunfisk,klefki,trubbish,dunsparce,bronzong,spiritomb,shuckle,unown,smeargle,delibird,chatot,pyukumuku,dhelmise / kecleon,castform,volbeat,illumise,bouffalant,cryogonal,durant,heatmor,druddigon,minior,komala,falinks,pincurchin' },
+{ cat:'Video Games', prompt:'Name a Nintendo game or character.', ctx:'nintendo', need:'nintendo',
+  a:'mario,luigi,link,pikachu,kirby / bowser,princess peach,yoshi,donkey kong,wario,waluigi,toad,samus,animal crossing,splatoon,metroid,mario kart,super smash bros,pikmin,wii sports,ganondorf,diddy kong,tom nook,isabelle / captain falcon,ness,olimar,rosalina,princess daisy,king k rool,meta knight,king dedede,fire emblem,marth,advance wars,f zero,star fox,kid icarus,palutena,ridley,captain toad,paper mario,warioware,rhythm heaven / earthbound,mother 3,golden sun,chibi robo,custom robo,pilotwings,excitebike,ice climbers,mr game and watch,punch out,little mac,tingle,skull kid,midna / doshin the giant,giftpia,odama,cubivore,electroplankton,captain rainbow' },
+{ cat:'Video Games', prompt:'Name a video game console or handheld.', ctx:'video game console', need:'console|handheld|game system',
+  a:'nintendo switch,playstation 5,xbox / playstation,playstation 2,playstation 4,xbox 360,xbox one,wii,nintendo 64,gamecube,game boy,nintendo ds,nes,snes / sega genesis,dreamcast,psp,ps vita,game boy advance,game boy color,3ds,wii u,atari 2600,steam deck,sega saturn / neo geo,turbografx 16,virtual boy,atari jaguar,game gear,n gage,ouya,3do,colecovision,intellivision,wonderswan,magnavox odyssey / pippin,nuon,pc fx,gizmondo,tapwave zodiac,casio loopy,vectrex' },
+{ cat:'Video Games', prompt:'Name a video game released before 2000.', ctx:'video game', need:'video game|arcade game', also:'19[5-9]\\d',
+  a:'tetris,pac man,super mario bros / the legend of zelda,donkey kong,space invaders,pong,galaga,street fighter ii,mortal kombat,doom,super mario 64,ocarina of time,final fantasy vii,goldeneye 007,metal gear solid,half life,starcraft,frogger,asteroids,mega man,castlevania,metroid,sonic the hedgehog / earthbound,chrono trigger,super metroid,banjo kazooie,spyro the dragon,crash bandicoot,resident evil,diablo,quake,myst,the oregon trail,duck hunt,contra,lemmings,grim fandango,parappa the rapper / panzer dragoon,xenogears,vagrant story,toejam and earl,earthworm jim,ecco the dolphin,harvest moon,klonoa,ape escape,jet force gemini / lsd dream emulator,cho aniki,seaman,pepsiman,ehrgeiz,jade cocoon,azure dreams,vib ribbon,incredible crisis,toy commander' },
+
+/* ---------- SPORTS ---------- */
+{ cat:'Sports', prompt:'Name a basketball player.', need:'basketball player|basketball coach', people:true,
+  a:'lebron james,michael jordan,stephen curry,kobe bryant / shaquille oneal,kevin durant,magic johnson,larry bird,kareem abdul jabbar,wilt chamberlain,giannis antetokounmpo,luka doncic,nikola jokic,victor wembanyama,caitlin clark,james harden,anthony edwards,jayson tatum,ja morant,devin booker,dirk nowitzki,tim duncan,dwyane wade,allen iverson,kawhi leonard / yao ming,dennis rodman,hakeem olajuwon,bill russell,steve nash,manu ginobili,charles barkley,scottie pippen,patrick ewing,karl malone,john stockton,chris paul,klay thompson,aja wilson,sabrina ionescu,diana taurasi / george mikan,pete maravich,bob cousy,jerry west,oscar robertson,manute bol,muggsy bogues,drazen petrovic,arvydas sabonis,june mar fajardo / gheorghe muresan,uljana semjonova,sun mingming,tacko fall,boban marjanovic' },
+{ cat:'Sports', prompt:'Name a soccer player.', ctx:'footballer', need:'footballer|soccer player|association football', not:'club|team|stadium|league', people:true,
+  a:'lionel messi,cristiano ronaldo,pele,neymar,kylian mbappe / diego maradona,zinedine zidane,david beckham,erling haaland,mohamed salah,ronaldinho,thierry henry,luka modric,kevin de bruyne,robert lewandowski,harry kane,jude bellingham,vinicius junior,lamine yamal,son heung min,wayne rooney,mia hamm,megan rapinoe,alex morgan / johan cruyff,franz beckenbauer,eusebio,garrincha,lev yashin,paolo maldini,roberto baggio,zlatan ibrahimovic,didier drogba,samuel etoo,gianluigi buffon,manuel neuer,marta,kaka / ferenc puskas,george weah,roger milla,hidetoshi nakata,park ji sung,alfredo di stefano,gerd muller,zico / phil younghusband,ali daei,hossam hassan,just fontaine,sandor kocsis' },
+{ cat:'Sports', prompt:'Name a tennis player.', need:'tennis player', people:true,
+  a:'serena williams,roger federer,rafael nadal,novak djokovic / venus williams,andy murray,carlos alcaraz,coco gauff,naomi osaka,maria sharapova,iga swiatek,aryna sabalenka,jannik sinner,pete sampras,andre agassi,steffi graf,martina navratilova,billie jean king / bjorn borg,john mcenroe,jimmy connors,monica seles,boris becker,arthur ashe,chris evert,stan wawrinka,daniil medvedev,alexander zverev,ben shelton,taylor fritz,emma raducanu,li na / rod laver,ken rosewall,althea gibson,suzanne lenglen,margaret court,evonne goolagong,goran ivanisevic,marat safin,gustavo kuerten,ons jabeur / bill tilden,fred perry,helen wills moody,maureen connolly,yannick noah,ilie nastase' },
+{ cat:'Sports', prompt:'Name an NBA team (nickname is fine).', ctx:'nba basketball team', need:'basketball team', also:'national basketball association|nba',
+  a:'lakers,celtics,warriors,bulls / heat,knicks,suns,spurs,mavericks,nets,clippers,rockets,cavaliers,thunder,bucks,76ers,raptors,nuggets / trail blazers,jazz,pistons,hawks,magic,timberwolves,pelicans,kings,grizzlies,pacers,wizards,hornets / supersonics,bobcats,vancouver grizzlies,new jersey nets / baltimore bullets,kansas city kings,providence steamrollers,anderson packers' },
+{ cat:'Sports', prompt:'Name a sport that has been in the Olympics.', ctx:'olympic sport', need:'sport|discipline', also:'olympic',
+  a:'swimming,gymnastics,basketball,soccer,track and field / volleyball,tennis,boxing,diving,cycling,rowing,archery,fencing,wrestling,judo,taekwondo,weightlifting,skateboarding,surfing,figure skating,ice hockey,skiing,snowboarding / curling,luge,bobsled,skeleton,biathlon,handball,water polo,badminton,table tennis,sailing,canoeing,triathlon,equestrian,modern pentathlon,rugby sevens,sport climbing,breaking,speed skating,ski jumping,nordic combined / artistic swimming,trampoline,trap shooting,rhythmic gymnastics,freestyle skiing,golf,field hockey / tug of war,cricket,lacrosse,polo,jeu de paume,rackets,roque,motorboating,live pigeon shooting' },
+
+/* ---------- MOVIES & TV ---------- */
+{ cat:'Movies & TV', prompt:'Name a Pixar or Disney animated movie.', ctx:'disney animated film', need:'animated', also:'pixar|disney',
+  a:'frozen,toy story,the lion king,finding nemo / moana,coco,up,cars,ratatouille,wall e,inside out,zootopia,encanto,tangled,aladdin,mulan,the incredibles,monsters inc,beauty and the beast,the little mermaid,lilo and stitch,cinderella,bambi,dumbo,pinocchio,peter pan,the jungle book,big hero 6,wreck it ralph,brave,soul,luca,turning red,elemental / a bugs life,onward,the good dinosaur,treasure planet,atlantis the lost empire,the emperors new groove,hercules,tarzan,pocahontas,the hunchback of notre dame,bolt,meet the robinsons,chicken little,home on the range,brother bear,raya and the last dragon,strange world,the princess and the frog,lightyear,the fox and the hound,robin hood,the aristocats / the black cauldron,the great mouse detective,the rescuers,the sword in the stone,fantasia,the three caballeros,saludos amigos,make mine music,fun and fancy free,melody time,dinosaur' },
+{ cat:'Movies & TV', prompt:'Name a horror movie.', ctx:'horror film', need:'horror|slasher',
+  a:'the shining,scream,halloween,it,the exorcist / get out,a quiet place,the conjuring,saw,psycho,jaws,the ring,insidious,annabelle,friday the 13th,a nightmare on elm street,the texas chainsaw massacre,us,nope,smile,m3gan,paranormal activity,the babadook,hereditary / midsommar,the witch,the thing,alien,the blair witch project,poltergeist,carrie,the omen,evil dead,suspiria,the descent,it follows,the lighthouse,talk to me,barbarian,pearl,the substance,longlegs / audition,ringu,kairo,the wicker man,in the mouth of madness,the fly,braindead,ju on,a tale of two sisters,the host,train to busan / hausu,begotten,the cremator,onibaba,kuroneko,eyes without a face,skinamarink' },
+{ cat:'Movies & TV', prompt:'Name a sitcom.', need:'sitcom|comedy television series|comedy series|sketch comedy',
+  a:'friends,the office,the simpsons,seinfeld / parks and recreation,brooklyn nine nine,modern family,the big bang theory,how i met your mother,family guy,south park,arrested development,its always sunny in philadelphia,community,new girl,scrubs,schitts creek,abbott elementary,the good place,full house,the fresh prince of bel air,everybody loves raymond,malcolm in the middle,that 70s show,cheers,frasier,30 rock / the it crowd,peep show,fawlty towers,father ted,blackadder,spaced,detroiters,party down,veep,silicon valley,what we do in the shadows,derry girls,fleabag,reservation dogs,newsradio / garth marenghis darkplace,the thick of it,toast of london,nathan for you,review / the mighty boosh,green wing,stressed eric,joe pera talks with you' },
+{ cat:'Movies & TV', prompt:'Name an actor or actress.', ctx:'actor', need:'actor|actress', people:true,
+  a:'tom hanks,leonardo dicaprio,brad pitt,dwayne johnson,will smith,zendaya / meryl streep,denzel washington,scarlett johansson,robert downey jr,tom cruise,keanu reeves,morgan freeman,jennifer lawrence,ryan reynolds,ryan gosling,margot robbie,timothee chalamet,florence pugh,pedro pascal,chris hemsworth,emma stone,samuel l jackson,jack black,adam sandler,jim carrey,natalie portman,anne hathaway,jenna ortega / cillian murphy,daniel day lewis,tilda swinton,willem dafoe,joaquin phoenix,cate blanchett,frances mcdormand,michelle yeoh,ke huy quan,steve buscemi,paul giamatti,toni collette,jeff goldblum,christopher walken,anya taylor joy,barry keoghan,viola davis,mahershala ali / toshiro mifune,setsuko hara,max von sydow,liv ullmann,klaus kinski,isabelle huppert,tony leung,maggie cheung,song kang ho,fernando poe jr,nora aunor,vilma santos / harry dean stanton,bruno ganz,delphine seyrig,tatsuya nakadai,giulietta masina,anna karina,udo kier' },
+{ cat:'Movies & TV', prompt:'Name a superhero or supervillain.', ctx:'comics character', need:'superhero|supervillain|character', also:'marvel|dc comics',
+  a:'spider man,batman,superman,iron man,wonder woman / captain america,thor,hulk,black panther,deadpool,wolverine,the flash,aquaman,green lantern,black widow,doctor strange,captain marvel,joker,thanos,loki,venom,harley quinn,catwoman,ant man,hawkeye,scarlet witch,groot / nightwing,cyborg,martian manhunter,green arrow,daredevil,punisher,storm,cyclops,jean grey,magneto,silver surfer,galactus,doctor doom,lex luthor,darkseid,bane,riddler,two face,moon knight,ms marvel,shazam,blue beetle,supergirl,ghost rider,blade / squirrel girl,swamp thing,the spectre,booster gold,jonah hex,howard the duck,man thing,etrigan,zatanna,doctor fate,mister miracle,big barda,beta ray bill,adam warlock / ambush bug,matter eater lad,arm fall off boy,dazzler,frog thor,doop,bouncing boy,egg fu,kite man' },
+
+/* ---------- MUSIC ---------- */
+{ cat:'Music', prompt:'Name a rapper.', need:'rapper|hip hop|hip-hop', people:true,
+  a:'eminem,drake,kanye west,jay z,kendrick lamar / travis scott,nicki minaj,cardi b,lil wayne,snoop dogg,dr dre,tupac,the notorious big,50 cent,j cole,tyler the creator,doja cat,megan thee stallion,lil nas x,future,21 savage,lil uzi vert,playboi carti,ice spice,childish gambino,mac miller,juice wrld,ludacris,nas,missy elliott,pitbull,ice cube / mf doom,andre 3000,common,mos def,lupe fiasco,kid cudi,earl sweatshirt,danny brown,denzel curry,jpegmafia,vince staples,freddie gibbs,little simz,stormzy,rakim,big pun / ghostface killah,raekwon,method man,gza,big l,madlib,j dilla,aesop rock,billy woods,el p,killer mike,gloc 9,francis m,andrew e / mach hommy,armand hammer,busdriver,open mike eagle,elucid,roc marciano' },
+{ cat:'Music', prompt:'Name a band.', ctx:'band music', need:'band|group|duo|trio', not:'ethnic|military|terrorist|criminal|company|blood|band gap',
+  a:'the beatles,queen,bts,one direction,the rolling stones / coldplay,nirvana,metallica,green day,linkin park,imagine dragons,maroon 5,abba,ac dc,led zeppelin,pink floyd,arctic monkeys,paramore,my chemical romance,fall out boy,twenty one pilots,red hot chili peppers,guns n roses,aerosmith,fleetwood mac,the killers,foo fighters,daft punk,gorillaz,the 1975,u2,kiss,the beach boys,the doors / radiohead,joy division,the smiths,the cure,talking heads,pixies,the strokes,vampire weekend,tame impala,weezer,system of a down,slipknot,black sabbath,iron maiden,ramones,the clash,wu tang clan,outkast,the velvet underground,depeche mode,eraserheads,ben and ben,parokya ni edgar / my bloody valentine,slowdive,cocteau twins,sigur ros,godspeed you black emperor,swans,stereolab,can,the microphones,neutral milk hotel,black country new road,king gizzard and the lizard wizard,death grips,os mutantes,yellow magic orchestra,fishmans,slint / the residents,black midi,this heat,henry cow,the shaggs,boris,magma,ruins' },
+{ cat:'Music', prompt:'Name a musical instrument.', need:'instrument|chordophone|aerophone|idiophone|membranophone|lute|flute|drum|zither|horn|percussion|fiddle|bagpipe',
+  a:'guitar,piano,drums,violin / saxophone,trumpet,flute,clarinet,cello,ukulele,banjo,harmonica,accordion,trombone,tuba,harp,xylophone,synthesizer,tambourine,bass guitar,organ,recorder,kazoo,french horn,triangle / oboe,bassoon,piccolo,mandolin,sitar,tabla,didgeridoo,bagpipes,erhu,koto,shamisen,harpsichord,glockenspiel,marimba,kalimba,ocarina,steelpan,taiko,cajon,djembe,cowbell,bongos,castanets / celesta,clavichord,mbira,kora,oud,balalaika,bouzouki,charango,gamelan,bodhran,dulcimer,vibraphone,hurdy gurdy,handpan,guzheng,pipa,duduk,sarangi,santoor,jaw harp,euphonium,lyre,lute / theremin,nyckelharpa,shakuhachi,glass harmonica,ondes martenot,crwth,serpent,sackbut,theorbo,waterphone,stylophone,kantele,daxophone,kulintang,octobass,hydraulophone' },
+{ cat:'Music', prompt:'Name a music genre.', ctx:'music genre', need:'genre|style of music|music style|subgenre|form of music|musical style',
+  a:'pop,rock,hip hop,country,jazz / blues,soul,funk,disco,reggae,reggaeton,punk,grunge,emo,metal,edm,house,techno,dubstep,gospel,r and b,classical,opera,afrobeats,salsa,folk,lofi,trap,kpop,heavy metal / vaporwave,polka,bossa nova,samba,flamenco,city pop,ska,chiptune,drum and bass,bluegrass,mariachi,cumbia,synthwave,hyperpop,grime,drill,phonk,shoegaze,new wave,trance,ambient,bachata,tango / math rock,zydeco,fado,krautrock,post rock,trip hop,free jazz,dream pop,breakcore,jungle,footwork,amapiano,gqom / enka,qawwali,gagaku,mbalax,kwaito,witch house,seapunk,mallsoft,sea shanty,kundiman' },
+{ cat:'Music', prompt:'Name a composer.', need:'composer', people:true,
+  a:'mozart,beethoven,bach / chopin,vivaldi,tchaikovsky,debussy,hans zimmer,john williams,handel,haydn,schubert,brahms,wagner,verdi,puccini,stravinsky,rachmaninoff,ludovico einaudi,danny elfman,ennio morricone / joe hisaishi,nobuo uematsu,koji kondo,toby fox,philip glass,steve reich,erik satie,maurice ravel,gustav mahler,antonin dvorak,edvard grieg,sergei prokofiev,dmitri shostakovich,george gershwin,leonard bernstein,ryuichi sakamoto,yoko shimomura,ramin djawadi,ludwig goransson,michael giacchino / hildegard of bingen,arvo part,gyorgy ligeti,john cage,olivier messiaen,karlheinz stockhausen,toru takemitsu,astor piazzolla,lucio san pedro,nicanor abelardo,heitor villa lobos,carlo gesualdo / conlon nancarrow,harry partch,moondog,kaikhosru sorabji,giacinto scelsi,pauline oliveros,julius eastman,lili boulanger' },
+{ cat:'Music', prompt:'Name a K-pop group or idol.', ctx:'k-pop', need:'south korean|k-pop|kpop', also:'group|singer|band|rapper|idol|duo|dancer',
+  a:'bts,blackpink / twice,stray kids,newjeans,seventeen,exo,big bang,psy,aespa,ive,le sserafim,itzy,red velvet,txt,enhypen,ateez,nct,got7,girls generation,jennie,lisa,rose,jisoo,jungkook,jimin,iu / shinee,super junior,mamamoo,monsta x,2ne1,wonder girls,kara,apink,loona,stayc,nmixx,kiss of life,babymonster,illit,riize,dreamcatcher,taeyeon,sunmi,zico,hyuna / oh my girl,everglow,purple kiss,triples,pentagon,oneus,vixx,teen top / seo taiji and boys,sechs kies,shinhwa,clon,deux,roo ra' },
+
+/* ---------- SCIENCE & SPACE ---------- */
+{ cat:'Science & Space', prompt:'Name a chemical element.', need:'chemical element',
+  aliases:{ 'aluminium':'aluminum', 'sulphur':'sulfur', 'caesium':'cesium' },
+  a:'oxygen,hydrogen,carbon,gold,iron,silver,helium / nitrogen,sodium,calcium,copper,aluminum,lead,zinc,uranium,neon,chlorine,potassium,magnesium,silicon,sulfur,phosphorus,platinum,lithium,titanium,nickel,tin,iodine,fluorine,mercury,plutonium,argon,radium,radon,cobalt / boron,beryllium,chromium,manganese,tungsten,bismuth,arsenic,barium,bromine,cesium,krypton,xenon,palladium,strontium,selenium,gallium,germanium,thorium,vanadium,osmium,iridium,francium,polonium,americium,neodymium,antimony,cadmium,zirconium,rubidium / scandium,yttrium,niobium,molybdenum,technetium,ruthenium,rhodium,indium,tellurium,lanthanum,cerium,praseodymium,promethium,samarium,europium,gadolinium,terbium,dysprosium,holmium,erbium,thulium,ytterbium,lutetium,hafnium,tantalum,rhenium,thallium,astatine,actinium,protactinium,neptunium,curium,berkelium,californium,einsteinium,fermium,mendelevium,nobelium,lawrencium / rutherfordium,dubnium,seaborgium,bohrium,hassium,meitnerium,darmstadtium,roentgenium,copernicium,nihonium,flerovium,moscovium,livermorium,tennessine,oganesson' },
+{ cat:'Science & Space', prompt:'Name a moon of another planet (not ours).', ctx:'moon', need:'moon|natural satellite',
+  a:'titan,europa / io,ganymede,callisto,phobos,deimos,enceladus,triton,charon,miranda / oberon,titania,ariel,umbriel,iapetus,rhea,dione,tethys,mimas,hyperion,nereid,proteus,amalthea / himalia,janus,epimetheus,pandora,prometheus,larissa,nix,hydra,dysnomia,phoebe,thebe,metis,adrastea,elara,pan,daphnis / kerberos,styx,puck,cordelia,ophelia,naiad,thalassa,despina,galatea,sycorax,caliban,setebos,ymir,hippocamp' },
+{ cat:'Science & Space', prompt:'Name a constellation.', need:'constellation',
+  a:'orion,ursa major / ursa minor,cassiopeia,scorpius,leo,taurus,gemini,cancer,virgo,libra,sagittarius,capricornus,aquarius,pisces,aries,andromeda,pegasus,draco,cygnus,lyra,perseus,hercules,centaurus,crux / ophiuchus,auriga,bootes,canis major,canis minor,cepheus,corona borealis,aquila,lepus,lupus,carina,eridanus,cetus,monoceros,phoenix,serpens,triangulum,corvus,delphinus,sagitta,vulpecula,lacerta,lynx,camelopardalis,columba / antlia,apus,ara,caelum,chamaeleon,circinus,coma berenices,corona australis,dorado,fornax,grus,horologium,hydrus,indus,leo minor,mensa,microscopium,musca,norma,octans,pavo,pictor,piscis austrinus,puppis,pyxis,reticulum,sculptor,scutum,sextans,telescopium,tucana,vela,volans / argo navis,quadrans muralis,antinous,felis,noctua,rangifer' },
+{ cat:'Science & Space', prompt:'Name a scientist or engineer.', ctx:'scientist', need:'physicist|chemist|biologist|astronomer|mathematician|scientist|naturalist|geologist|engineer|inventor|botanist|zoologist|geneticist', people:true,
+  a:'albert einstein,isaac newton,charles darwin,marie curie / nikola tesla,galileo,stephen hawking,thomas edison,louis pasteur,gregor mendel,carl sagan,neil degrasse tyson,alan turing,johannes kepler,copernicus,archimedes,ada lovelace,jane goodall,bill nye,robert oppenheimer / rosalind franklin,niels bohr,max planck,richard feynman,werner heisenberg,erwin schrodinger,james clerk maxwell,michael faraday,dmitri mendeleev,linus pauling,antoine lavoisier,edwin hubble,enrico fermi,alexander fleming,jonas salk,rachel carson,katherine johnson,lord kelvin,robert boyle,amedeo avogadro,alfred nobel,carl linnaeus,james watt / robert hooke,tycho brahe,lise meitner,emmy noether,srinivasa ramanujan,paul dirac,chien shiung wu,henrietta leavitt,vera rubin,alfred wegener,barbara mcclintock,fritz haber,ibn al haytham,hedy lamarr,mary anning,ernest rutherford,james prescott joule,osborne reynolds,ludwig boltzmann,josiah willard gibbs / henri le chatelier,sadi carnot,svante arrhenius,wilhelm nusselt,ludwig prandtl,gerhard damkohler,fe del mundo,eduardo quisumbing,jagadish chandra bose' },
+{ cat:'Science & Space', prompt:'Name a field of study ending in "-ology".', ctx:'study of', need:'study of|branch of|scientific study|discipline|field of',
+  a:'biology,geology,psychology / zoology,ecology,archaeology,anthropology,sociology,meteorology,paleontology,microbiology,neurology,cardiology,dermatology,oncology,radiology,criminology,theology,toxicology,immunology / entomology,ornithology,herpetology,ichthyology,mycology,virology,seismology,volcanology,climatology,hydrology,etymology,epidemiology,pharmacology,endocrinology,gerontology,histology,cytology,embryology,primatology,petrology,mineralogy,cosmology,ethology,phonology / speleology,limnology,glaciology,dendrology,oology,malacology,arachnology,myrmecology,palynology,pedology,campanology / vexillology,oenology,carcinology,cetology,lepidopterology,nephology,dendrochronology,deltiology,horology' },
+
+/* ---------- FOOD & DRINK ---------- */
+{ cat:'Food & Drink', prompt:'Name a fruit.', need:'fruit|berry|citrus|cultivar|melon',
+  a:'apple,banana,orange,strawberry,grape,watermelon / mango,pineapple,peach,pear,cherry,blueberry,raspberry,lemon,lime,kiwi,coconut,papaya,plum,pomegranate,cantaloupe,grapefruit,avocado,blackberry,apricot,fig,tangerine,cranberry / dragon fruit,lychee,passion fruit,guava,persimmon,durian,jackfruit,kumquat,starfruit,nectarine,plantain,date,quince,gooseberry,mulberry,elderberry,prickly pear,boysenberry,huckleberry / rambutan,mangosteen,longan,soursop,cherimoya,feijoa,tamarind,breadfruit,ackee,yuzu,calamansi,pomelo,loquat,salak,santol,lanzones,horned melon,cloudberry,lingonberry,pawpaw / jabuticaba,miracle fruit,buddhas hand,ugli fruit,marula,mamey sapote,black sapote,cupuacu,bilimbi,cempedak,medlar' },
+{ cat:'Food & Drink', prompt:'Name a cheese.', need:'cheese',
+  a:'cheddar,mozzarella,parmesan,swiss,american / brie,feta,gouda,provolone,ricotta,cream cheese,blue cheese,colby jack,pepper jack,monterey jack,cottage cheese,goat cheese,camembert,gruyere,havarti,mascarpone,muenster,queso fresco / manchego,roquefort,gorgonzola,stilton,emmental,halloumi,paneer,burrata,pecorino romano,asiago,fontina,edam,jarlsberg,raclette,oaxaca cheese,cotija,brunost,taleggio,limburger / comte,reblochon,epoisses,mimolette,wensleydale,red leicester,double gloucester,caerphilly,scamorza,kesong puti,tete de moine,cantal / casu marzu,bryndza,vieux boulogne,pule,cabrales,rushan,chhurpi,milbenkase,bitto' },
+{ cat:'Food & Drink', prompt:'Name a dessert.', need:'dessert|cake|pastry|pudding|cookie|confection|sweet|pie|tart|custard|ice cream',
+  a:'cake,ice cream,brownie,cookie,pie,cheesecake / tiramisu,cupcake,donut,churros,macaron,creme brulee,flan,apple pie,banana split,sundae,mochi,cannoli,eclair,baklava,gelato,smores,funnel cake,key lime pie,pavlova,tres leches / panna cotta,profiterole,mille feuille,tarte tatin,clafoutis,souffle,trifle,sticky toffee pudding,bread pudding,cobbler,halo halo,leche flan,gulab jamun,kheer,mango sticky rice,dorayaki,taiyaki,bingsu,black forest cake,sachertorte,strudel,cassata,sopapilla / kulfi,ras malai,jalebi,brigadeiro,alfajor,pastel de nata,kanafeh,basbousa,kouign amann,croquembouche,bibingka,puto,turon,polvoron / suspiro limeno,cendol,kuih lapis,bebinca,sfogliatella,kladdkaka,semla,chhena poda' },
+{ cat:'Food & Drink', prompt:'Name a pasta shape.', ctx:'pasta', need:'pasta',
+  a:'spaghetti,macaroni,penne,lasagna / fettuccine,ravioli,tortellini,linguine,rigatoni,farfalle,fusilli,orzo,gnocchi,angel hair,ziti,manicotti,cannelloni,rotini,tagliatelle / orecchiette,pappardelle,bucatini,cavatappi,conchiglie,ditalini,gemelli,radiatori,campanelle,paccheri,cavatelli,vermicelli,capellini,mafaldine,anelli,stelline / strozzapreti,trofie,casarecce,garganelli,pici,bigoli,lumache,fregola,malloreddus,agnolotti,cappelletti,scialatielli / corzetti,lorighittas,su filindeu,busiate,trenette,lagane,maltagliati,tajarin,sagne' },
+{ cat:'Food & Drink', prompt:'Name a spice or herb.', ctx:'spice herb', need:'spice|herb|seasoning|condiment',
+  a:'salt,pepper,cinnamon,garlic,basil / oregano,paprika,cumin,ginger,turmeric,nutmeg,thyme,rosemary,parsley,cilantro,mint,dill,chili powder,vanilla,clove,bay leaf,sage,chives / cardamom,saffron,star anise,coriander,fennel,allspice,mustard seed,tarragon,marjoram,lemongrass,sumac,fenugreek,caraway,juniper,anise,cayenne,curry leaf,garam masala / asafoetida,galangal,mace,nigella,annatto,ajwain,grains of paradise,long pepper,sichuan pepper,epazote,lovage,shiso,amchur,mahleb / grains of selim,kencur,sansho,mastic,wattleseed,anardana,black lime,hoja santa,culantro,costmary' },
+
+/* ---------- MYTHOLOGY & FOLKLORE ---------- */
+{ cat:'Mythology & Folklore', prompt:'Name a figure from Greek mythology.', ctx:'greek mythology', need:'greek mytholog|greek god|greek goddess|greek hero|ancient greek religion|olympian',
+  a:'zeus,hercules,poseidon,athena,medusa / hades,apollo,aphrodite,ares,artemis,hermes,hera,achilles,odysseus,perseus,theseus,pegasus,minotaur,cyclops,cerberus,prometheus,pandora,icarus,persephone,dionysus,atlas,kronos,demeter,hephaestus,eros,nike,gaia / orpheus,eurydice,narcissus,echo,king midas,medea,helen of troy,hector,agamemnon,ariadne,daedalus,sisyphus,tantalus,hecate,helios,selene,nyx,charon,chimera,hydra,scylla,charybdis,typhon / asclepius,hestia,tyche,nemesis,morpheus,hypnos,thanatos,eos,iris,hebe,ganymede,talos,argus,ladon,echidna,cadmus,bellerophon,atalanta,penelope,telemachus,circe,calypso,arachne,niobe / erichthonius,triptolemus,phaethon,endymion,tithonus,actaeon,leda,danae,alcyone,ceyx,hyacinth,cyparissus' },
+{ cat:'Mythology & Folklore', prompt:'Name a god or goddess from any mythology.', ctx:'deity', need:'deity|god|goddess|divinit',
+  a:'zeus,thor,odin,ra,poseidon / loki,anubis,osiris,isis,horus,hades,athena,apollo,freya,shiva,vishnu,ganesha,kali,amaterasu,quetzalcoatl,jupiter,mars,venus,neptune,juno,minerva / baldur,heimdall,tyr,frigg,thoth,bastet,sekhmet,set,susanoo,raijin,fujin,hanuman,brahma,lakshmi,krishna,tlaloc,huitzilopochtli,inti,pachamama,marduk,ishtar,enlil,pele,brigid,lugh,dagda,morrigan,perun / xolotl,camazotz,mictlantecuhtli,ixchel,kukulkan,ptah,sobek,hathor,khonsu,nut,geb,inari,hachiman,izanagi,izanami,svarog,veles,mokosh,ahura mazda,mithra,bathala,apolaki,mayari / khnum,taweret,bes,heqet,neith,serket,wepwawet,lono,kanaloa,tangaroa,sidapa,lakapati' },
+{ cat:'Mythology & Folklore', prompt:'Name a cryptid or legendary creature.', ctx:'legendary creature', need:'cryptid|creature|monster|folklore|legendary|spirit|yokai|demon',
+  aliases:{ 'sasquatch':'bigfoot', 'nessie':'loch ness monster' },
+  a:'bigfoot,loch ness monster,dragon,vampire,werewolf,unicorn / chupacabra,yeti,mothman,kraken,phoenix,griffin,banshee,leprechaun,mermaid,goblin,troll,jersey devil,wendigo,krampus,thunderbird,basilisk / kitsune,kappa,tengu,oni,jackalope,skinwalker,la llorona,el cucuy,bunyip,yowie,kelpie,selkie,manticore,wyvern,naga,golem,baba yaga,aswang,manananggal,tikbalang,kapre,duwende / dullahan,nuckelavee,draugr,huldra,rusalka,leshy,kumiho,jorogumo,nopperabo,rokurokubi,gashadokuro,umibozu,mokele mbembe,ahuitzotl,amarok,ogopogo,flatwoods monster,dover demon,loveland frog / tsuchinoko,sigbin,amomongo,bungisngis,ittan momen,bake kujira,ziz,bahamut,bakunawa,fresno nightcrawler,beast of bray road,pope lick monster,snallygaster,hodag' },
+
+/* ---------- ANIME & MANGA ---------- */
+{ cat:'Anime & Manga', prompt:'Name a One Piece character.', need:'one piece', people:true,
+  aliases:{ 'koby':'coby', 'monkey d luffy':'luffy', 'roronoa zoro':'zoro', 'chopper':'tony tony chopper', 'robin':'nico robin', 'ace':'portgas d ace', 'law':'trafalgar law', 'mihawk':'dracula mihawk' },
+  a:'luffy,zoro,nami,sanji,usopp / tony tony chopper,nico robin,franky,brook,jinbe,shanks,portgas d ace,sabo,buggy,whitebeard,blackbeard,kaido,big mom,trafalgar law,boa hancock,dracula mihawk,crocodile,doflamingo,garp,gol d roger / smoker,coby,nefertari vivi,yamato,kozuki oden,silvers rayleigh,bartholomew kuma,vegapunk,rob lucci,enel,arlong,gecko moria,bon clay,marco,akainu,aokiji,kizaru,fujitora,katakuri,eustass kid,perona,laboon,sengoku / pell,kaku,hody jones,absalom,foxy,wapol,tashigi,carrot,pedro,kinemon,momonosuke,kaya,zeff,wyper,iceburg,paulie,shirahoshi,caesar clown,cavendish,bartolomeo,jewelry bonney,capone bege,bepo / pandaman,duval,surume,hatchan,gaimon,conis,gan fall,kumadori,jabra,blueno,hajrudin,pekoms,charlotte pudding' },
+{ cat:'Anime & Manga', prompt:'Name a Studio Ghibli film.', ctx:'studio ghibli film', need:'ghibli|miyazaki|takahata',
+  a:'spirited away,my neighbor totoro / howls moving castle,princess mononoke,kikis delivery service,ponyo,castle in the sky,the boy and the heron,nausicaa of the valley of the wind / grave of the fireflies,porco rosso,the wind rises,arrietty,whisper of the heart,the cat returns,the tale of the princess kaguya,when marnie was there,from up on poppy hill,pom poko / only yesterday,tales from earthsea,my neighbors the yamadas,ocean waves,earwig and the witch,the red turtle' },
+{ cat:'Anime & Manga', prompt:'Name an anime series.', ctx:'anime', need:'anime|manga|japanese animated|japanese animation',
+  a:'naruto,one piece,dragon ball z,attack on titan,demon slayer / my hero academia,death note,jujutsu kaisen,hunter x hunter,fullmetal alchemist,sailor moon,bleach,one punch man,spy x family,chainsaw man,tokyo ghoul,sword art online,haikyuu,cowboy bebop,neon genesis evangelion,yu gi oh,inuyasha / mob psycho 100,frieren,dandadan,vinland saga,berserk,gintama,steins gate,made in abyss,code geass,violet evergarden,bocchi the rock,dr stone,trigun,samurai champloo,kill la kill,gurren lagann,clannad,toradora,re zero,blue lock,solo leveling / serial experiments lain,mushishi,ping pong the animation,land of the lustrous,dorohedoro,paranoia agent,ergo proxy,monster,nichijou,azumanga daioh,odd taxi,space dandy,michiko and hatchin,the tatami galaxy,kaiba / haibane renmei,kinos journey,texhnolyze,kemonozume,boogiepop phantom,gankutsuou,shigurui,denno coil,yokohama kaidashi kikou' },
+
+/* ---------- BRANDS & TECH ---------- */
+{ cat:'Brands & Tech', prompt:'Name a car brand.', ctx:'automobile manufacturer', need:'automobile|automaker|car manufacturer|car brand|motor company|vehicle manufacturer|marque|motors',
+  a:'toyota,ford,honda,tesla,bmw,chevrolet / nissan,mercedes benz,audi,volkswagen,hyundai,kia,jeep,dodge,subaru,mazda,lexus,porsche,ferrari,lamborghini,jaguar,volvo,cadillac,buick,gmc,chrysler,mitsubishi,land rover,mini,fiat / bugatti,mclaren,aston martin,bentley,rolls royce,maserati,alfa romeo,lotus,peugeot,renault,citroen,skoda,genesis,acura,infiniti,lincoln,rivian,lucid,polestar,byd,suzuki,isuzu,pontiac,saturn,hummer / koenigsegg,pagani,rimac,spyker,lancia,opel,vauxhall,dacia,tata,mahindra,proton,perodua,geely,nio,holden,plymouth,oldsmobile,daewoo,saab,lada,trabant / delorean,tucker,studebaker,packard,hispano suiza,isotta fraschini,borgward,wartburg,hindustan,maybach,de tomaso' },
+{ cat:'Brands & Tech', prompt:'Name a programming language.', need:'programming language|scripting language|markup language|query language',
+  aliases:{ 'c#':'c sharp', 'js':'javascript', 'ts':'typescript', 'golang':'go', 'f#':'f sharp' },
+  a:'python,java,javascript,c plus plus / c,c sharp,html,css,sql,php,ruby,swift,go,rust,kotlin,typescript,scratch,matlab,lua,bash / perl,haskell,scala,dart,julia,fortran,cobol,pascal,assembly,lisp,prolog,visual basic,objective c,elixir,erlang,clojure,groovy,f sharp / ocaml,smalltalk,ada,zig,nim,crystal,racket,scheme,forth,apl,simula,algol,elm,solidity,verilog,vhdl,logo,awk / malbolge,whitespace,befunge,intercal,lolcode,piet,rockstar,shakespeare programming language' }
+];
+
+/* ===== 2. SETTINGS, TIERS & LOCATIONS =================================== */
+// basic settings: 7 rounds, 30 seconds each, 420 to win
+const ROUNDS = 7, SECONDS = 30, WIN_SCORE = 420, LAP = 480;
+// "points" = curated value for list answers, "min" = lowest score that earns this tier.
+const TIERS = {
+  common:     { name:'Common',     points:10,  min:0,  color:'#e3cdd8', rank:0 },
+  uncommon:   { name:'Uncommon',   points:30,  min:25, color:'#f0a6cb', rank:1 },
+  rare:       { name:'Rare',       points:60,  min:50, color:'#ff79bd', rank:2 },
+  deep:       { name:'Deep Cut',   points:85,  min:78, color:'#ff4a98', rank:3 },
+  pinoillion: { name:'Pinoillion', points:100, min:95, color:'#ffe0a3', rank:4 }
+};
+const TIER_ORDER = ['common', 'uncommon', 'rare', 'deep', 'pinoillion'];
+const NO_SCORE = { name:'No score', points:0, color:'#a48b99', rank:-1 };
+const TIER_EMOJI = ['\u2B1C', '\uD83D\uDFE6', '\uD83D\uDFEA', '\uD83D\uDFE5', '\uD83D\uDFE8'];
+const MODE_NAMES = { classic:'Classic Voyage', daily:'Daily Dive', infinite:'Infinite Sea' };
+// Bonus for hard rule letters ("starts with X" is much harder than "starts with S").
+const START_BONUS = { q:20, x:20, z:15, j:15, y:10, v:10, u:10, k:5, i:5, o:5, e:5 };
+const CONTAINS_BONUS = { q:15, x:10, z:10, j:10, v:5, k:5, w:5, y:5 };
+// islands unlock based on points, each has own colors
+const LOCATIONS = [
+  { name:'Foosha Village', at:0,   top:'#5aa9d6', sky:'#a8dcef', sea:'#2f7fa3', land:'#5f9a5c', sun:'#fff3b8' },
+  { name:'Orange Town',    at:60,  top:'#e98a5f', sky:'#f6c99a', sea:'#4d6f9c', land:'#b38b65', sun:'#fff0c2' },
+  { name:'Alabasta',       at:120, top:'#e7a54f', sky:'#f6dc9c', sea:'#3f93a0', land:'#d0a055', sun:'#fff7d6' },
+  { name:'Skypiea',        at:180, top:'#6f8fe0', sky:'#cfe0ff', sea:'#e4e9fb', land:'#f4f6ff', sun:'#ffffff' },
+  { name:'Water 7',        at:240, top:'#4f86b8', sky:'#9cc6df', sea:'#2d7590', land:'#8296a3', sun:'#fff3c9' },
+  { name:'Dressrosa',      at:300, top:'#d77aa6', sky:'#f6bcd3', sea:'#7f78ad', land:'#c98aa2', sun:'#ffe6ef' },
+  { name:'Wano',           at:360, top:'#3b2a5c', sky:'#a77fb8', sea:'#4f4579', land:'#7d5a86', sun:'#ffd1e4' },
+  { name:'Laugh Tale',     at:420, top:'#c9773f', sky:'#f3cf8c', sea:'#5e5f96', land:'#bda36c', sun:'#fff1c8' }
+];
+
+/* Game state (global variables that change while playing) */
+// values reset when starting new game
+let mode = 'classic', round = 0, score = 0, chainLog = [], usedKeys = new Set(), usedQ = new Set(), recentCats = [];
+let question = null, rule = { type:'none' }, previous = '', pending = null, houseText = '';
+let deadline = 0, timerId = null, pausedLeft = 0, phase = 'start', revealedAt = 0, hudCache = '';
+let checking = false, hintUsed = false, rareStreak = 0, lastTick = -1, rand = Math.random;
+
+/* ===== 3. TEXT HELPERS =================================================== */
+// shortcut for getting HTML elements by id
+const $ = id => document.getElementById(id);
+// clean spelling, spaces, extra characters before checking
+function stripAccents(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function stripArticle(t) { return String(t).replace(/^\s*(the|a|an)\s+/i, ''); }
+function lettersOnly(t) { return stripAccents(String(t).toLowerCase()).replace(/[^a-z]/g, ''); }
+function cleanInput(t) { return t.trim().replace(/\s+/g, ' ').slice(0, 80); }
+// keeps numbers within given range
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+// Comparison key: "The Beatles" = "beatles", "Mt. Fuji" = "mount fuji", "C++" = "c plus plus".
+function keyOf(text) {
+  let s = stripAccents(String(text).toLowerCase());
+  s = s.replace(/\+\+/g, ' plus plus ').replace(/#/g, ' sharp ').replace(/&/g, ' and ');
+  s = s.replace(/\bmt\.?\s/g, 'mount ').replace(/\bst\.?\s/g, 'saint ');
+  return stripArticle(s.trim()).replace(/[^a-z0-9]/g, '');
+}
+// "Sounds the same" key for autocorrect: ph=f, c/q=k, z=s, y=i, double letters collapsed.
+function soundKey(k) { return k.replace(/ph/g, 'f').replace(/[cq]/g, 'k').replace(/z/g, 's').replace(/y/g, 'i').replace(/(.)\1+/g, '$1'); }
+// Damerau-Levenshtein distance: number of typos, counting swapped letters as one.
+function editDistance(a, b) {
+  const d = [];
+  for (let i = 0; i <= a.length; i++) d[i] = [i];
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+// Seeded random numbers: the same seed gives the same voyage (Daily Dive).
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// turn date into number for daily game seed
+function hashString(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// shuffle copy of list without changing original
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+const SMALL_WORDS = new Set(['and', 'of', 'the', 'de', 'da', 'von', 'in', 'on', 'to', 'a', 'an', 'x', 'vs']);
+const ACRONYMS = new Set(['nba', 'nfl', 'ufc', 'dc', 'ii', 'iii', 'bts', 'uk', 'bmw', 'gmc', 'byd', 'php', 'sql', 'html', 'css', 'txt', 'nct', 'exo', 'ive', 'iu', 'apl']);
+// format answer names for display
+function titleCase(text) {
+  const words = String(text).split(' ');
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (!w) continue;
+    if (ACRONYMS.has(w)) words[i] = w.toUpperCase();
+    else if (i > 0 && SMALL_WORDS.has(w)) words[i] = w;
+    else words[i] = w[0].toUpperCase() + w.slice(1);
+  }
+  return words.join(' ');
+}
+
+/* ===== 4. BUILD THE QUESTION DATABASE ====================================
+   Each question gets lookup tables for exact answers, shortcuts (last
+   names, "everest") and aliases. Built once with counted loops.            */
+const LEAD_WORDS = ['mount ', 'lake ', 'battle of ', 'siege of ', 'isle of ', 'gulf of ', 'cape '];
+const TRAIL_WORDS = [' river', ' desert', ' mountains', ' islands', ' island', ' falls', ' sea', ' ocean', ' volcano', ' empire', ' dynasty', ' cheese', ' cake', ' pie'];
+// allow shorter names like Everest or last names
+function shortForms(word, people) {
+  const out = [];
+  for (let i = 0; i < LEAD_WORDS.length; i++) { if (word.startsWith(LEAD_WORDS[i])) out.push(word.slice(LEAD_WORDS[i].length)); }
+  for (let i = 0; i < TRAIL_WORDS.length; i++) { if (word.endsWith(TRAIL_WORDS[i])) out.push(word.slice(0, word.length - TRAIL_WORDS[i].length)); }
+  if (people) { const parts = word.split(' '); if (parts.length > 1) out.push(parts[parts.length - 1]); }
+  return out;
+}
+function wrapRegex(src) { return src ? new RegExp('\\b(' + src + ')', 'i') : null; }
+// Search topic from the prompt: "Name a city in Japan." -> "city in japan"
+function deriveCtx(prompt) {
+  return prompt.replace(/^name (a|an|any)\s+/i, '').replace(/\(.*?\)/g, '').replace(/["!?.]/g, '').split(/,| or /)[0].trim().toLowerCase();
+}
+// store questions once answer lists are processed
+const QUESTIONS = [];
+let totalAnswers = 0;
+const catSet = new Set();
+// loop through questions, split answers by rarity
+for (let i = 0; i < PINO_QUESTIONS.length; i++) {
+  const r = PINO_QUESTIONS[i];
+  const q = { id:'q' + i, cat:r.cat, prompt:r.prompt, people:!!r.people, ctx:r.ctx || deriveCtx(r.prompt),
+    needRe:wrapRegex(r.need), alsoRe:wrapRegex(r.also), notRe:wrapRegex(r.not),
+    lookup:new Map(), shortLookup:new Map(), aliasLookup:new Map(), words:[] };
+  const parts = String(r.a || '').split('/');
+  for (let t = 0; t < TIER_ORDER.length; t++) {          // later (rarer) tiers win duplicates
+    const words = (parts[t] || '').split(',');
+    for (let j = 0; j < words.length; j++) {
+      const w = words[j].trim().toLowerCase();
+      if (w) q.lookup.set(keyOf(w), { word:w, tier:TIER_ORDER[t] });
+    }
+  }
+  q.words = Array.from(q.lookup.values());
+  for (let j = 0; j < q.words.length; j++) {              // shortcuts; 2+ matches = AMBIGUOUS
+    const forms = shortForms(q.words[j].word, q.people);
+    for (let f = 0; f < forms.length; f++) {
+      const k = keyOf(forms[f]);
+      if (k.length < 4 || q.lookup.has(k)) continue;
+      const old = q.shortLookup.get(k);
+      q.shortLookup.set(k, old && old !== q.words[j] ? 'AMBIGUOUS' : q.words[j]);
+    }
+  }
+  const names = Object.keys(r.aliases || {});
+  for (let j = 0; j < names.length; j++) q.aliasLookup.set(keyOf(names[j]), String(r.aliases[names[j]]).toLowerCase());
+  if (q.words.length > 0) { QUESTIONS.push(q); totalAnswers += q.words.length; catSet.add(q.cat); }
+}
+// Exact lookup: alias -> exact -> plural/singular -> shortcut.
+function findAnswer(text, q) {
+  const key = keyOf(text);
+  if (!key) return null;
+  if (q.aliasLookup.has(key)) { const hit = q.lookup.get(keyOf(q.aliasLookup.get(key))); if (hit) return hit; }
+  if (q.lookup.has(key)) return q.lookup.get(key);
+  const forms = [key.replace(/ies$/, 'y'), key.replace(/es$/, ''), key.replace(/s$/, ''), key + 's'];
+  for (let i = 0; i < forms.length; i++) {
+    if (forms[i] !== key && forms[i].length > 2 && q.lookup.has(forms[i])) return q.lookup.get(forms[i]);
+  }
+  if (q.shortLookup.has(key)) { const hit = q.shortLookup.get(key); return hit === 'AMBIGUOUS' ? { ambiguous:true } : hit; }
+  return null;
+}
+
+/* ===== 5. CHAIN RULES & AUTOCORRECT ======================================
+   Rules cycle last letter -> middle letter -> first letter. No letter counts. */
+const RULE_CYCLE = ['last', 'contains', 'first'];
+// get next rule from previous answer
+function makeRule(type, word) {
+  const w = lettersOnly(stripArticle(word || ''));
+  if (!w || type === 'none') return { type:'none' };
+  if (type === 'last') return { type:'start', letter:w[w.length - 1], origin:'last letter' };
+  if (type === 'first') return { type:'start', letter:w[0], origin:'first letter' };
+  return { type:'contains', letter:w[Math.floor((w.length - 1) / 2)], origin:'middle letter' };
+}
+// check if input follows letter restriction
+function matchesRule(text, r) {
+  if (!r || r.type === 'none') return true;
+  const forms = [lettersOnly(text), lettersOnly(stripArticle(text))];
+  for (let i = 0; i < forms.length; i++) {
+    if (r.type === 'start' && forms[i].startsWith(r.letter)) return true;
+    if (r.type === 'contains' && forms[i].includes(r.letter)) return true;
+  }
+  return false;
+}
+function describeRule(r) {
+  if (r.type === 'start') return 'Starts with "' + r.letter.toUpperCase() + '"';
+  if (r.type === 'contains') return 'Contains "' + r.letter.toUpperCase() + '"';
+  return 'Anything goes';
+}
+function ruleNeed(r) { return (r.type === 'start' ? 'start with "' : 'contain "') + r.letter.toUpperCase() + '"'; }
+// extra points for tougher letters
+function letterBonus(r) {
+  if (!r || r.type === 'none') return 0;
+  return (r.type === 'start' ? START_BONUS[r.letter] : CONTAINS_BONUS[r.letter]) || 0;
+}
+// count possible answers that fit so round stays playable
+function countPlayable(q, r) {
+  let count = 0;
+  for (let i = 0; i < q.words.length; i++) { if (!usedKeys.has(keyOf(q.words[i].word)) && matchesRule(q.words[i].word, r)) count++; }
+  return count;
+}
+function isLegal(res) { return !usedKeys.has(keyOf(res.word)) && matchesRule(res.word, rule); }
+
+/* "Did you mean?" from the question's own list: compares the typed text with
+   every legal answer and its shortcuts, allowing more typos for longer words,
+   sound-alike spellings, and unfinished answers.                           */
+// find closest valid spelling from built in answers
+function suggestLocal(text, q) {
+  const key = keyOf(text);
+  if (key.length < 3) return null;
+  const sk = soundKey(key);
+  const limit = key.length <= 4 ? 1 : (key.length <= 8 ? 2 : 3);
+  let best = null, bestScore = Infinity;
+  for (let i = 0; i < q.words.length; i++) {
+    const entry = q.words[i];
+    const full = keyOf(entry.word);
+    if (usedKeys.has(full) || !matchesRule(entry.word, rule)) continue;
+    const targets = [full];
+    const forms = shortForms(entry.word, q.people);
+    for (let f = 0; f < forms.length; f++) targets.push(keyOf(forms[f]));
+    for (let t = 0; t < targets.length; t++) {
+      const target = targets[t];
+      if (target.length < 3) continue;
+      let s = Infinity;
+      if (Math.abs(target.length - key.length) <= limit) {
+        s = Math.min(editDistance(key, target), editDistance(sk, soundKey(target)) + 0.5);
+        if (s > limit || (s >= 3 && key[0] !== target[0])) s = Infinity;
+      }
+      if (s === Infinity && key.length >= 4 && target.startsWith(key) && target.length - key.length <= 10) s = limit + 0.6;
+      if (s < bestScore) { bestScore = s; best = entry; }
+    }
+  }
+  return best;
+}
+
+/* ===== 6. ONLINE CHECK + NICHE SCORING (Wikipedia) =======================
+   Three requests run at the same time:
+     A. exact title lookup (follows redirects) + Wikipedia's spelling suggestion
+     B. a search for the answer
+     C. a search for the answer + the question topic ("mercury chemical element")
+   A page fits if its description, first sentences or categories contain the
+   question's "need" words. Score comes from 30-day page views (log scale).  */
+// Wikipedia request settings, includes 30 days of views
+const WIKI_API = 'https://en.wikipedia.org/w/api.php';
+const WIKI_PROPS = { action:'query', format:'json', formatversion:'2', origin:'*', redirects:'1',
+  prop:'description|extracts|categories|pageviews|pageprops', exintro:'1', explaintext:'1', exsentences:'2',
+  exlimit:'max', cllimit:'max', clshow:'!hidden', pvipdays:'30', ppprop:'disambiguation' };
+// save past searches to avoid repeating requests
+const onlineCache = new Map();
+
+// Fewer views = more niche = more points. ~300,000 views -> 10 pts, 1,000 or fewer -> 100 pts.
+function pointsFromViews(views) {
+  if (views < 0) return 60;
+  const p = 100 - 90 * (Math.log10(Math.max(views, 1)) - 3) / (Math.log10(300000) - 3);
+  return Math.round(clamp(p, 10, 100));
+}
+// find rarity tier based on points earned
+function tierFromPoints(p) {
+  let t = TIERS.common;
+  for (let i = 0; i < TIER_ORDER.length; i++) { if (p >= TIERS[TIER_ORDER[i]].min) t = TIERS[TIER_ORDER[i]]; }
+  return t;
+}
+// store answer, score, rarity together
+function makeResult(word, base, extra) {
+  const res = Object.assign({ word:word, base:base, online:false, views:-1 }, extra || {});
+  res.tier = tierFromPoints(base);
+  return res;
+}
+// request data, stop request if taking too long
+async function wikiFetch(extra) {
+  const ctrl = new AbortController();
+  const stopper = setTimeout(function () { ctrl.abort(); }, 7000);
+  try {
+    const params = new URLSearchParams(Object.assign({}, WIKI_PROPS, extra));
+    const res = await fetch(WIKI_API + '?' + params.toString(), { signal: ctrl.signal });
+    clearTimeout(stopper);
+    return res.ok ? await res.json() : null;
+  } catch (err) { clearTimeout(stopper); return null; }
+}
+// collect pages in search result order
+function addPages(data, direct, out) {
+  if (!data || !data.query || !data.query.pages) return;
+  const pages = data.query.pages.slice();
+  pages.sort(function (a, b) { return (a.index || 0) - (b.index || 0); });
+  for (let i = 0; i < pages.length; i++) out.push({ page: pages[i], direct: direct });
+}
+function normText(t) { return stripAccents(String(t || '').toLowerCase()); }
+function cleanTitle(title) { return title.replace(/\s*\(.*\)\s*$/, ''); }     // "Kea (bird)" -> "Kea"
+// 'exact', 'fuzzy' (close spelling -> "Did you mean?") or '' (no match).
+function matchKind(text, title, direct) {
+  const k = keyOf(text), t = keyOf(cleanTitle(title));
+  if (!k) return '';
+  if (direct || k === t) return 'exact';
+  const words = cleanTitle(title).toLowerCase().split(/[\s\-]+/);
+  for (let i = 0; i < words.length; i++) { if (k.length >= 4 && keyOf(words[i]) === k) return 'exact'; }
+  const limit = k.length <= 5 ? 1 : (k.length <= 9 ? 2 : 3);
+  if (k.length >= 4 && Math.abs(k.length - t.length) <= limit && editDistance(k, t) <= limit) return 'fuzzy';
+  return '';
+}
+// check page text and categories against question keywords
+function fitsQuestion(page, q) {
+  const cats = [];
+  const list = page.categories || [];
+  for (let i = 0; i < list.length; i++) cats.push(list[i].title.replace(/^Category:/, ''));
+  const core = normText((page.description || '') + '. ' + String(page.extract || '').slice(0, 600));
+  const all = core + '. ' + normText(cats.join('. ')) + '. ' + normText(page.title);
+  if (!q.needRe || !q.needRe.test(all)) return false;
+  if (q.alsoRe && !q.alsoRe.test(all)) return false;
+  if (q.notRe && q.notRe.test(core)) return false;
+  return true;
+}
+// add daily views to get total views
+function viewsOf(page) {
+  let total = 0, any = false;
+  const pv = page.pageviews || {};
+  const days = Object.keys(pv);
+  for (let d = 0; d < days.length; d++) { if (pv[days[d]]) { total += pv[days[d]]; any = true; } }
+  return any ? total : -1;
+}
+// Build a scored result. List answers blend their curated tier with live views.
+function resultFrom(page, q, text, isList) {
+  if (isList) return makeResult(text.toLowerCase(), 60, { display:titleCase(text.toLowerCase()), online:true });
+  const title = cleanTitle(page.title);
+  const views = viewsOf(page);
+  const hit = q.lookup.get(keyOf(title));
+  let base = pointsFromViews(views);
+  if (hit) base = views >= 0 ? Math.round((TIERS[hit.tier].points + base) / 2) : TIERS[hit.tier].points;
+  return makeResult(hit ? hit.word : title.toLowerCase(), base, { display: hit ? undefined : title, online:true, views:views });
+}
+
+// Returns {ok}, {suggest}, {fail}, or 'offline'.
+async function checkOnline(text, q, allowRetry) {
+  // check cache first before making more requests
+  const cacheKey = q.id + '|' + keyOf(text);
+  if (onlineCache.has(cacheKey)) return onlineCache.get(cacheKey);
+  const variants = [text];
+  const tc = titleCase(text.toLowerCase());
+  if (tc !== text) variants.push(tc);
+  const replies = await Promise.all([
+    wikiFetch({ titles: variants.join('|'), list:'search', srsearch:text, srinfo:'suggestion', srlimit:'1', srprop:'' }),
+    wikiFetch({ generator:'search', gsrsearch:text, gsrlimit:'6', gsrnamespace:'0' }),
+    wikiFetch({ generator:'search', gsrsearch:text + ' ' + q.ctx, gsrlimit:'6', gsrnamespace:'0' })
+  ]);
+  if (!replies[0] && !replies[1] && !replies[2]) return 'offline';
+  const candidates = [];
+  addPages(replies[0], true, candidates);
+  addPages(replies[2], false, candidates);         // topic search first: it picks the right meaning
+  addPages(replies[1], false, candidates);
+
+  let fuzzy = null, reason = '';
+  for (let i = 0; i < candidates.length; i++) {
+    const page = candidates[i].page, direct = candidates[i].direct;
+    if (page.missing || page.invalid) continue;
+    if (page.pageprops && 'disambiguation' in page.pageprops) continue;     // skip "may refer to" pages
+    const isList = /^list of /i.test(page.title);
+    if (isList && !direct) continue;
+    const kind = matchKind(text, page.title, direct);
+    if (!kind) continue;
+    if (!fitsQuestion(page, q)) {
+      if (kind === 'exact' && !reason && page.description) reason = 'Wikipedia describes "' + cleanTitle(page.title) + '" as "' + page.description + '"';
+      continue;
+    }
+    const res = resultFrom(page, q, text, isList);
+    if (kind === 'exact') { const out = { ok: res }; onlineCache.set(cacheKey, out); return out; }
+    if (!fuzzy) fuzzy = res;
+  }
+  let out = fuzzy ? { suggest: fuzzy } : { fail: reason };
+  const info = replies[0] && replies[0].query ? replies[0].query.searchinfo : null;   // Wikipedia's "Did you mean"
+  const hint = info && info.suggestion ? info.suggestion : '';
+  if (!fuzzy && allowRetry && hint && keyOf(hint) !== keyOf(text)) {
+    const second = await checkOnline(hint, q, false);
+    if (second !== 'offline' && (second.ok || second.suggest)) out = { suggest: second.ok || second.suggest, fail: reason };
+  }
+  onlineCache.set(cacheKey, out);
+  return out;
+}
+
+/* ===== 7. GAME FLOW ===================================================== */
+// infinite mode has no round limit
+function totalRounds() { return mode === 'infinite' ? Infinity : ROUNDS; }
+function minOptions() { return (mode === 'daily' || navigator.onLine) ? 3 : 5; }
+function beginMode(m) { mode = m; audio(); startGame(); }
+
+// reset scores, past answers, location before starting
+function startGame() {
+  if (QUESTIONS.length < ROUNDS) return;
+  stopTimer();
+  rand = mode === 'daily' ? seededRandom(hashString('pinoillion-' + todayKey())) : Math.random;
+  round = 0; score = 0; chainLog = []; previous = ''; hudCache = ''; rareStreak = 0;
+  usedKeys = new Set(); usedQ = new Set(); recentCats = [];
+  scene.shown = 0; scene.anim = null; scene.toastStage = stageKey(0);
+  $('score').textContent = '0';
+  renderChain();
+  updateHud(0);
+  nextRound();
+}
+// next round unless game already finished
+function nextRound() { if (round >= totalRounds()) { showResults(); return; } round++; startRound(); }
+
+/* Pick a question and chain rule. Try the preferred rule, then the others,
+   then "anything goes". A rule needs a few possible answers to be fair.     */
+// pick question with enough possible answers for current rule
+function chooseRound() {
+  const preferred = RULE_CYCLE[(round + 1) % RULE_CYCLE.length];
+  let types = ['none'];
+  if (previous) {
+    types = [preferred];
+    for (let i = 0; i < RULE_CYCLE.length; i++) { if (RULE_CYCLE[i] !== preferred) types.push(RULE_CYCLE[i]); }
+    types.push('none');
+  }
+  let pool = [];
+  for (let i = 0; i < QUESTIONS.length; i++) { if (!usedQ.has(i) && recentCats.indexOf(QUESTIONS[i].cat) < 0) pool.push(i); }
+  if (pool.length === 0) { usedQ = new Set(); recentCats = []; for (let i = 0; i < QUESTIONS.length; i++) pool.push(i); }
+  for (let t = 0; t < types.length; t++) {
+    const candidate = makeRule(types[t], previous);
+    const fair = [];
+    for (let p = 0; p < pool.length; p++) { if (countPlayable(QUESTIONS[pool[p]], candidate) >= minOptions()) fair.push(pool[p]); }
+    if (fair.length > 0) { useQuestion(fair[Math.floor(rand() * fair.length)]); rule = candidate; return t > 0; }
+  }
+  useQuestion(pool[Math.floor(rand() * pool.length)]);
+  rule = makeRule('none', '');
+  return true;
+}
+function useQuestion(index) {
+  question = QUESTIONS[index];
+  usedQ.add(index);
+  recentCats.push(question.cat);
+  if (recentCats.length > (mode === 'infinite' ? 3 : 6)) recentCats.shift();
+}
+
+// set up question display, clear old input, reset timer
+function startRound() {
+  const swapped = chooseRound();
+  $('round').textContent = round + '/' + (mode === 'infinite' ? '\u221E' : ROUNDS);
+  $('catTag').textContent = question.cat;
+  $('question').textContent = question.prompt;
+  let ruleText = describeRule(rule);
+  const lb = letterBonus(rule);
+  if (lb) ruleText += '  (+' + lb + ' tough letter)';
+  $('restriction').textContent = ruleText;
+  let source;
+  if (!previous) source = round === 1 ? 'Free start' : 'Chain broken, free start';
+  else if (rule.type === 'none') source = 'No fair rule from "' + titleCase(previous) + '" here, free pick';
+  else source = 'From "' + titleCase(previous) + '": ' + rule.origin + (swapped ? ' (swapped to keep it fair)' : '');
+  $('ruleSource').textContent = source;
+  $('answer').value = '';
+  say(''); clearSuggestion(); hideHouse(); setChecking(false);
+  hintUsed = false;
+  $('hintText').textContent = '';
+  $('hint').hidden = false;
+  $('dock').hidden = mode !== 'infinite';
+  show('play');
+  deadline = Date.now() + SECONDS * 1000;
+  lastTick = -1;
+  startTimer();
+  $('answer').focus();
+}
+
+/* ---- Timer: real clock time, pauses for the help window and online checks ---- */
+// refresh timer every 100 ms
+function startTimer() { stopTimer(); tick(); timerId = setInterval(tick, 100); }
+function stopTimer() { clearInterval(timerId); timerId = null; }
+function pauseTimer() { if (timerId !== null) { pausedLeft = Math.max(0, deadline - Date.now()); stopTimer(); } }
+function resumeTimer() { if (phase === 'play' && timerId === null && !checking && !$('help').open) { deadline = Date.now() + pausedLeft; startTimer(); } }
+// get time left, end round at zero
+function tick() {
+  if (phase !== 'play') return;
+  const left = Math.max(0, deadline - Date.now());
+  const secs = Math.ceil(left / 1000);
+  $('time').textContent = secs;
+  $('timerBar').style.width = (100 * left / (SECONDS * 1000)) + '%';
+  $('timer').classList.toggle('urgent', left <= 5000);
+  if (secs <= 5 && secs > 0 && secs !== lastTick) { lastTick = secs; SFX.tick(); }
+  if (left <= 0) endRound(null, "Time's up");
+}
+// disable submit while checking online
+function setChecking(on, msg) {
+  checking = on;
+  $('submit').disabled = on;
+  $('submit').textContent = on ? 'Checking...' : 'Go \u21B5';
+  if (on) say(msg || 'Checking Wikipedia (timer paused)...');
+}
+// Run an online check with the timer paused. Returns null if the round ended meanwhile.
+async function lookUp(text, q, retry, msg) {
+  const myRound = round;
+  pauseTimer();
+  setChecking(true, msg);
+  const out = await checkOnline(text, q, retry);
+  setChecking(false);
+  if (phase !== 'play' || round !== myRound) return null;
+  resumeTimer();
+  return out;
+}
+
+/* ---- Answer checking: the main decision logic of the game ----
+   1 built-in list (rated by Wikipedia views) -> 2 Wikipedia check
+   -> 3 "Did you mean?" -> 4 explain the rejection -> 5 "Count it anyway". */
+// main function for when player submits answer
+async function submitAnswer(e) {
+  e.preventDefault();
+  if (phase !== 'play' || checking) return;
+  if (Date.now() >= deadline) { tick(); return; }
+  const text = cleanInput($('answer').value);
+  if (!text) { say('Type an answer first.'); return; }
+  if (pending && pending.input === text) { acceptChecked(pending.result, text); return; }   // second Enter = accept
+  clearSuggestion(); hideHouse();
+  const q = question;
+
+  // Step 1: the question's own list
+  const entry = findAnswer(text, q);
+  if (entry && entry.ambiguous) { fail('That shortcut matches more than one answer. Type the full name.'); return; }
+  if (entry) {
+    let res = makeResult(entry.word, TIERS[entry.tier].points);
+    const bad = problemWith(res, text);
+    if (bad) { fail(bad); return; }
+    if (navigator.onLine) {                          // refine the score with live page views
+      const live = await lookUp(entry.word, q, false, 'Correct! Rating how niche it is...');
+      if (live === null) return;
+      if (live !== 'offline' && live.ok) res = makeResult(entry.word, live.ok.base, { views: live.ok.views, curated: true });
+    }
+    endRound(res);
+    return;
+  }
+  if (usedKeys.has(keyOf(text))) { fail('Already used that this voyage.'); return; }
+
+  // Step 2: Wikipedia
+  let online = 'offline';
+  if (navigator.onLine) {
+    online = await lookUp(text, q, true);
+    if (online === null) return;
+    if (online !== 'offline' && online.ok) { acceptChecked(online.ok, text); return; }
+  }
+  // Step 3: "Did you mean?"
+  const local = suggestLocal(text, q);
+  if (local) { offer(text, makeResult(local.word, TIERS[local.tier].points)); return; }
+  if (online !== 'offline' && online.suggest && isLegal(online.suggest)) { offer(text, online.suggest); return; }
+  // Step 4: explain why it failed
+  if (online === 'offline') fail('Not in the list, and the online check is unavailable right now.');
+  else if (online.fail) fail(online.fail + ', which does not fit this question.');
+  else fail('Not found for this question.');
+  // Step 5: honor-system button
+  if (matchesRule(text, rule)) { houseText = text; $('houseRule').hidden = false; }
+}
+function fail(msg) { SFX.error(); say(msg); }
+// reject reused answers or answers that dont fit rule
+function problemWith(res, text) {
+  const shown = res.display || titleCase(res.word);
+  if (usedKeys.has(keyOf(res.word))) return 'Already used "' + shown + '" this voyage.';
+  if (!matchesRule(res.word, rule) && !matchesRule(text, rule)) return '"' + shown + '" is real, but it must ' + ruleNeed(rule) + '.';
+  return '';
+}
+function acceptChecked(res, text) { const bad = problemWith(res, text); if (bad) fail(bad); else endRound(res); }
+// show suggested spelling, wait for player to confirm
+function offer(text, res) {
+  pending = { input: text, result: res };
+  const b = $('suggest');
+  b.replaceChildren();
+  b.append('Did you mean "' + (res.display || titleCase(res.word)) + '"?');
+  const small = document.createElement('small');
+  small.textContent = 'Press Enter again (or tap here) to accept. Keep typing to ignore.';
+  b.append(small);
+  b.hidden = false;
+  say('');
+}
+
+// Hint: first letter and length of a rare answer that fits. Halves the rarity points.
+// pick an unused answer for hint
+function useHint() {
+  if (phase !== 'play' || hintUsed) return;
+  const strong = [], rest = [];
+  for (let i = 0; i < question.words.length; i++) {
+    const e = question.words[i];
+    if (usedKeys.has(keyOf(e.word)) || !matchesRule(e.word, rule)) continue;
+    if (TIERS[e.tier].rank >= 2) strong.push(e); else rest.push(e);
+  }
+  const pool = strong.length ? strong : rest;
+  if (!pool.length) { say('No hint available for this one.'); return; }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  let pattern = '';
+  for (let i = 0; i < pick.word.length; i++) {
+    const ch = pick.word[i];
+    pattern += i === 0 ? ch.toUpperCase() : (ch === ' ' ? '   ' : ' _');
+  }
+  hintUsed = true;
+  $('hint').hidden = true;
+  $('hintText').textContent = pattern + '  (' + TIERS[pick.tier].name + ', half points)';
+  SFX.click();
+  $('answer').focus();
+}
+// Up to 3 rare answers that would also have worked this round.
+// show other answers player couldve used
+function examplesFor(q, r, skipKey) {
+  const strong = [], rest = [];
+  for (let i = 0; i < q.words.length; i++) {
+    const e = q.words[i], k = keyOf(e.word);
+    if (k === skipKey || usedKeys.has(k) || !matchesRule(e.word, r)) continue;
+    if (TIERS[e.tier].rank >= 2) strong.push(e); else rest.push(e);
+  }
+  const pool = shuffled(strong).concat(shuffled(rest));
+  const out = [];
+  for (let i = 0; i < pool.length && i < 3; i++) out.push(titleCase(pool[i].word) + ' (' + TIERS[pool[i].tier].name + ')');
+  return out;
+}
+
+/* Lock in a result (or a skip / timeout when result is null).
+   Points = rarity (10-100) [halved with hint] + tough-letter bonus + streak bonus. */
+// finish round, update points, save answer for next restriction
+function endRound(result, reason) {
+  if (phase !== 'play') return;
+  stopTimer(); clearSuggestion(); hideHouse();
+  checking = false;
+  const tier = result ? result.tier : NO_SCORE;
+  let base = result ? result.base : 0;
+  if (result && hintUsed) base = Math.round(base / 2);
+  const letter = result && !result.house ? letterBonus(rule) : 0;
+  if (result && tier.rank >= 2) rareStreak++; else rareStreak = 0;
+  const streak = rareStreak >= 2 ? Math.min(30, 10 * (rareStreak - 1)) : 0;
+  const points = base + letter + streak;
+  score += points;
+  let display = reason;
+  if (result) display = result.display || (result.house ? result.word : titleCase(result.word));
+  const examples = examplesFor(question, rule, result ? keyOf(result.word) : '');
+  if (result) { usedKeys.add(keyOf(result.word)); previous = result.word; }
+  else previous = '';                                       // skips and timeouts break the chain
+  chainLog.push({ display: display, tier: tier, points: points });
+
+  show('reveal');
+  revealedAt = Date.now();
+  let label = reason;
+  if (result) label = result.house ? 'House rule' : question.cat + (result.online ? ' \u00B7 verified on Wikipedia' : '');
+  $('revealLabel').textContent = label;
+  $('revealWord').textContent = result ? display : 'Chain broken';
+  $('revealTier').textContent = tier.name;
+  $('revealTier').style.color = tier.color;
+  $('revealPoints').textContent = '+' + points;
+  $('revealPoints').style.color = tier.color;
+  let note = !result ? 'No points this time. Next round is a free start.' :
+    (round === totalRounds() ? 'Final answer locked in.' : 'Your next rule comes from this answer.');
+  if (result && result.views >= 0) note = result.views.toLocaleString() + ' Wikipedia views in 30 days' + (result.curated ? ' (blended with curated rarity)' : '') + '. ' + note;
+  $('revealNote').textContent = note;
+  const extra = $('revealExtra');
+  extra.replaceChildren();
+  const lines = [];
+  if (result) {
+    let breakdown = 'Rarity ' + base + (hintUsed ? ' (hint: half)' : '');
+    if (letter) breakdown += ' \u00B7 tough letter +' + letter;
+    if (streak) breakdown += ' \u00B7 \uD83D\uDD25 streak x' + rareStreak + ' +' + streak;
+    lines.push(breakdown);
+  }
+  if (examples.length) lines.push('Also would have worked: ' + examples.join(' \u00B7 '));
+  for (let i = 0; i < lines.length; i++) { const div = document.createElement('div'); div.textContent = lines[i]; extra.append(div); }
+  $('next').textContent = round === totalRounds() ? 'See results \u21B5' : 'Next round \u21B5';
+  $('dockReveal').hidden = mode !== 'infinite';
+  const box = $('reveal');
+  box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  $('score').textContent = score;
+  renderChain();
+  if (result) {
+    SFX.stretch(tier.rank); SFX.whoosh(tier.rank);
+    if (tier.rank >= 3) { SFX.sparkle(); shakeScene(); scene.sparkleUntil = performance.now() + 2400; }
+  } else SFX.error();
+  launchTo(score, tier.rank);                              // more niche = bigger launch
+  $('next').focus();
+}
+function goNext() { if (phase === 'reveal' && Date.now() - revealedAt >= 350) nextRound(); }
+function dockNow() { if (phase === 'play' || phase === 'reveal') { stopTimer(); showResults(); } }
+
+// show final score, best score, whether player won
+function showResults() {
+  stopTimer();
+  show('result');
+  let answered = 0, tops = 0;
+  for (let i = 0; i < chainLog.length; i++) {
+    if (chainLog[i].points > 0) answered++;
+    if (chainLog[i].tier === TIERS.pinoillion) tops++;
+  }
+  const best = Math.max(score, loadNum('pinoBest-' + mode));
+  saveNum('pinoBest-' + mode, best);
+  if (mode === 'daily' && !loadDaily()) saveDaily({ score: score, grid: emojiGrid() });
+  const won = mode !== 'infinite' && score >= WIN_SCORE;
+  $('resultEyebrow').textContent = won ? 'You found Laugh Tale!' : (mode === 'infinite' ? 'Docked after ' + chainLog.length + ' rounds' : MODE_NAMES[mode] + ' complete');
+  if (won) $('finalPlace').textContent = 'Treasure claimed';
+  else if (mode === 'infinite') $('finalPlace').textContent = 'Reached ' + placeLabel(score);
+  else $('finalPlace').textContent = 'Reached ' + placeLabel(score) + ' \u00B7 ' + (WIN_SCORE - score) + ' pts short';
+  $('finalScore').textContent = score + ' pts';
+  $('finalText').textContent = answered + ' of ' + chainLog.length + ' answered \u00B7 ' + tops + ' Pinoillion' +
+    (tops === 1 ? '' : 's') + ' \u00B7 ' + (score * 10).toLocaleString() + ' m sailed \u00B7 Best: ' + best;
+  $('share').textContent = 'Share result';
+  showBest(); updateDailyNote();
+  $('restart').focus();
+}
+function goMenu() { stopTimer(); show('start'); showBest(); updateDailyNote(); $('round').textContent = '-'; $('modeClassic').focus(); }
+function emojiGrid() {
+  let grid = '';
+  for (let i = 0; i < chainLog.length && i < 35; i++) grid += chainLog[i].tier.rank >= 0 ? TIER_EMOJI[chainLog[i].tier.rank] : '\u2B1B';
+  return grid;
+}
+// share game results
+function shareResult() {
+  const text = 'Pinoillion ' + MODE_NAMES[mode] + (mode === 'daily' ? ' ' + todayKey() : '') + '\n' + emojiGrid() + '\n' + score + ' pts \u00B7 ' + placeLabel(score);
+  if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { $('share').textContent = 'Copied!'; }, function () { window.prompt('Copy your result:', text); });
+    return;
+  }
+  window.prompt('Copy your result:', text);
+}
+
+/* ===== 8. SCREEN / UI HELPERS =========================================== */
+// only show current screen
+function show(which) {
+  const ids = ['start', 'play', 'reveal', 'result'];
+  for (let i = 0; i < ids.length; i++) $(ids[i]).hidden = ids[i] !== which;
+  $('chain').hidden = which === 'play' || which === 'start';
+  phase = which;
+}
+function say(msg) { $('feedback').textContent = msg; }
+function clearSuggestion() { pending = null; $('suggest').hidden = true; }
+function hideHouse() { houseText = ''; $('houseRule').hidden = true; }
+// display answers from previous rounds
+function renderChain() {
+  const box = $('chain');
+  box.replaceChildren();
+  for (let i = Math.max(0, chainLog.length - 14); i < chainLog.length; i++) {
+    const tile = document.createElement('span');
+    tile.className = 'tile';
+    tile.style.setProperty('--tier', chainLog[i].tier.color);
+    tile.textContent = chainLog[i].display;
+    const pts = document.createElement('b');
+    pts.textContent = '+' + chainLog[i].points;
+    tile.append(pts);
+    box.append(tile);
+  }
+}
+// Location for a score. Infinite mode loops the map every LAP points.
+function placeIndex(points) {
+  const p = mode === 'infinite' ? points % LAP : points;
+  let idx = 0;
+  for (let i = 0; i < LOCATIONS.length; i++) { if (p >= LOCATIONS[i].at) idx = i; }
+  return idx;
+}
+function lapOf(points) { return mode === 'infinite' ? Math.floor(points / LAP) + 1 : 1; }
+function stageKey(points) { return lapOf(points) * 10 + placeIndex(points); }
+function placeLabel(points) { const lap = lapOf(points); return LOCATIONS[placeIndex(points)].name + (lap > 1 ? ' \u00B7 Lap ' + lap : ''); }
+// convert points to meters, update progress bar
+function updateHud(points) {
+  const meters = Math.round(points * 10);
+  const key = meters + '|' + stageKey(points);
+  if (key === hudCache) return;
+  hudCache = key;
+  $('distance').textContent = meters.toLocaleString() + ' m';
+  $('place').textContent = placeLabel(points);
+  const p = mode === 'infinite' ? points % LAP : points;
+  $('trackFill').style.width = clamp(p / WIN_SCORE, 0, 1) * 100 + '%';
+  const dots = $('track').querySelectorAll('.dot');
+  for (let i = 0; i < dots.length; i++) dots[i].classList.toggle('on', p >= LOCATIONS[i].at);
+}
+// place dots on progress bar for each island
+function buildTrack() {
+  for (let i = 0; i < LOCATIONS.length; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.left = (LOCATIONS[i].at / WIN_SCORE * 100) + '%';
+    dot.title = LOCATIONS[i].name;
+    $('track').append(dot);
+  }
+}
+function showToast(text) { const t = $('toast'); $('toastName').textContent = text; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
+function shakeScene() { const c = $('scene'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
+function addRow(table, left, right, color) {
+  const tr = table.insertRow();
+  const a = tr.insertCell();
+  a.textContent = left;
+  if (color) a.style.color = color;
+  tr.insertCell().textContent = right;
+}
+// fill help menu with rarity tiers and islands
+function buildHelp() {
+  for (let i = 0; i < TIER_ORDER.length; i++) {
+    const t = TIERS[TIER_ORDER[i]];
+    const next = i + 1 < TIER_ORDER.length ? TIERS[TIER_ORDER[i + 1]].min - 1 : 100;
+    addRow($('tierTable'), t.name, Math.max(10, t.min) + '-' + next + ' pts', t.color);
+  }
+  for (let i = 0; i < LOCATIONS.length; i++) addRow($('placeTable'), LOCATIONS[i].name, LOCATIONS[i].at + ' pts');
+}
+// pause timer when help is open
+function openHelp() {
+  const d = $('help');
+  if (d.open) return;
+  if (phase === 'play') pauseTimer();
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+}
+function closeHelp() { const d = $('help'); if (typeof d.close === 'function') d.close(); else { d.removeAttribute('open'); onHelpClosed(); } }
+function onHelpClosed() { resumeTimer(); if (phase === 'play') $('answer').focus(); }
+// Saved data (try/catch because some browsers block storage for local files).
+function loadNum(key) { try { return Number(localStorage.getItem(key)) || 0; } catch (err) { return 0; } }
+function saveNum(key, v) { try { localStorage.setItem(key, String(v)); } catch (err) { /* ignore */ } }
+function loadDaily() { try { return JSON.parse(localStorage.getItem('pinoDaily-' + todayKey()) || 'null'); } catch (err) { return null; } }
+function saveDaily(obj) { try { localStorage.setItem('pinoDaily-' + todayKey(), JSON.stringify(obj)); } catch (err) { /* ignore */ } }
+// display saved high scores
+function showBest() {
+  const parts = [], names = ['classic', 'daily', 'infinite'];
+  for (let i = 0; i < names.length; i++) { const b = loadNum('pinoBest-' + names[i]); if (b > 0) parts.push(MODE_NAMES[names[i]] + ' ' + b); }
+  $('best').textContent = parts.length ? 'Best: ' + parts.join(' \u00B7 ') : '';
+}
+function updateDailyNote() {
+  const d = loadDaily();
+  $('dailyNote').textContent = d ? 'Today: ' + d.score + ' pts ' + d.grid + ' \u00B7 replays are practice' : 'Same seeded voyage for everyone today';
+}
+
+/* ===== 9. SOUND EFFECTS (generated in code, no audio files) ============== */
+let audioCtx = null, muted = loadNum('pinoMuted') === 1;
+// start audio if sound is enabled
+function audio() {
+  if (muted) return null;
+  if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; audioCtx = new AC(); }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+// generate sound using frequency changes
+function tone(freq, endFreq, dur, type, vol, delay) {
+  const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + (delay || 0);
+  const osc = ac.createOscillator(), gain = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(gain); gain.connect(ac.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+// generate noise for launch sound
+function noise(dur, vol, delay) {
+  const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + (delay || 0);
+  const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const filter = ac.createBiquadFilter(); filter.type = 'bandpass'; filter.Q.value = 1.2;
+  filter.frequency.setValueAtTime(400, t0); filter.frequency.exponentialRampToValueAtTime(2500, t0 + dur);
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(0.001, t0); gain.gain.linearRampToValueAtTime(vol, t0 + dur * 0.3);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  src.connect(filter); filter.connect(gain); gain.connect(ac.destination);
+  src.start(t0); src.stop(t0 + dur);
+}
+// different sound effects for game events
+const SFX = {
+  stretch: function (rank) { tone(160, 480 + rank * 120, 0.4, 'sawtooth', 0.04); },
+  whoosh: function (rank) { noise(0.45 + rank * 0.08, 0.14, 0.42); },
+  sparkle: function () { for (let i = 0; i < 5; i++) tone(1100 + i * 260, 1500 + i * 260, 0.12, 'triangle', 0.05, 0.55 + i * 0.07); },
+  error: function () { tone(220, 140, 0.15, 'square', 0.03); },
+  click: function () { tone(600, 820, 0.05, 'triangle', 0.04); },
+  tick: function () { tone(900, 900, 0.04, 'square', 0.02); }
+};
+function toggleMute() {
+  muted = !muted;
+  saveNum('pinoMuted', muted ? 1 : 0);
+  $('mute').textContent = muted ? '\uD83D\uDD07' : '\uD83D\uDD0A';
+  if (!muted) SFX.click();
+}
+
+/* ===== 10. PIXEL-ART SCENE ===============================================
+   Drawn at low resolution (~170 px tall) and scaled up with crisp edges.   */
+// canvas and drawing settings
+const canvas = $('scene');
+const ctx = canvas.getContext('2d');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const scene = { w:320, h:180, shown:0, anim:null, toastStage:10, sparkleUntil:0 };
+const PX_PER_POINT = 8;
+// resize pixel scene based on screen size
+function resizeScene() {
+  const scale = Math.max(2, Math.floor(window.innerHeight / 170));
+  scene.w = Math.ceil(window.innerWidth / scale); scene.h = Math.ceil(window.innerHeight / scale);
+  canvas.width = scene.w; canvas.height = scene.h;
+  ctx.imageSmoothingEnabled = false;
+}
+// draw rectangles for pixel art
+function R(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function wrap(v, span) { return ((v % span) + span) % span; }
+function hexToRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+// blend two colors for scenery
+function mix(a, b, t) {
+  const A = hexToRgb(a), B = hexToRgb(b), out = [];
+  for (let i = 0; i < 3; i++) out.push(Math.round(A[i] + (B[i] - A[i]) * t));
+  return 'rgb(' + out.join(',') + ')';
+}
+function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+function drawDisc(cx, cy, r, color) { for (let dy = -r; dy <= r; dy++) { const h = Math.floor(Math.sqrt(r * r - dy * dy)); R(cx - h, cy + dy, h * 2 + 1, 1, color); } }
+function drawCloud(x, y, c) { R(x, y + 4, 30, 5, c); R(x + 5, y, 16, 6, c); R(x + 10, y - 3, 8, 4, c); }
+function tri(x, base, w, c) { for (let i = 0; w - 2 * i > 0; i++) R(x + i, base - 1 - i, w - 2 * i, 1, c); }
+function house(x, g, w, h, wall, roof) {
+  R(x, g - h, w, h, wall); tri(x - 1, g - h, w + 2, roof);
+  R(x + 2, g - h + 2, 2, 2, '#3a3348'); R(x + Math.floor(w / 2) - 1, g - 3, 2, 3, '#6b4a3a');
+}
+function sakura(x, g) { R(x + 5, g - 6, 2, 6, '#6b4b3a'); R(x, g - 13, 12, 7, '#f2a3c4'); R(x + 2, g - 16, 8, 3, '#ffc8dd'); }
+// One landmark style per location (stage 0-7).
+function drawLandmark(stage, x, g, tick) {
+  if (stage === 0) {                               // village: houses, windmill, tree
+    house(x + 10, g, 12, 8, '#f3dcb5', '#b85d4f'); house(x + 26, g, 10, 6, '#efe0c2', '#6f8f8c');
+    R(x + 50, g - 18, 4, 18, '#e9e1cf');
+    if (tick % 2 === 0) { R(x + 44, g - 20, 16, 1, '#7a5a44'); R(x + 51, g - 27, 1, 15, '#7a5a44'); }
+    else { for (let k = -6; k <= 6; k++) { R(x + 51 + k, g - 20 + k, 1, 1, '#7a5a44'); R(x + 51 + k, g - 20 - k, 1, 1, '#7a5a44'); } }
+    R(x + 70, g - 6, 2, 6, '#6b4b3a'); R(x + 66, g - 12, 10, 6, '#3f7d4f'); R(x + 68, g - 15, 6, 3, '#5ea062');
+  } else if (stage === 1) {                        // harbor town: orange roofs
+    for (let j = 0; j < 4; j++) house(x + 8 + j * 18, g, 13, 8 + (j % 2) * 5, '#ffe3b3', '#e0793a');
+  } else if (stage === 2) {                        // desert kingdom: pyramid and palace
+    tri(x + 4, g, 32, '#d9ac63'); tri(x + 20, g, 16, '#b8874a'); R(x + 44, g - 12, 32, 12, '#ecd2a2');
+    R(x + 48, g - 17, 6, 5, '#c98b4c'); R(x + 66, g - 17, 6, 5, '#c98b4c'); R(x + 56, g - 22, 8, 10, '#e2c28d');
+    for (let j = 0; j < 4; j++) R(x + 47 + j * 7, g - 8, 3, 8, '#9a6e46');
+  } else if (stage === 3) {                        // sky island: clouds and a golden bell
+    drawCloud(x + 2, g - 6, '#ffffff'); drawCloud(x + 52, g - 5, '#ffffff');
+    R(x + 40, g - 26, 5, 26, '#f2e8d6'); R(x + 38, g - 31, 9, 5, '#f2c14e');
+    if (tick % 2) R(x + 47, g - 31, 2, 1, '#fff6c8');
+  } else if (stage === 4) {                        // water city: fountain tower
+    house(x + 8, g, 12, 10, '#ded1bc', '#6f7c9d'); house(x + 62, g, 14, 9, '#ded1bc', '#6f7c9d');
+    R(x + 38, g - 34, 10, 34, '#d9e4ec'); R(x + 36, g - 38, 14, 4, tick % 2 ? '#bfe6ff' : '#e4f6ff');
+    R(x + 24, g - 6, 12, 6, '#c9d3dc'); R(x + 50, g - 6, 10, 6, '#c9d3dc');
+  } else if (stage === 5) {                        // festival kingdom: houses and arena
+    const colors = ['#f7d1a6', '#f3c2ce', '#e6d4ee'];
+    for (let j = 0; j < 3; j++) house(x + 4 + j * 13, g, 10, 8 + j * 2, colors[j], '#ae607c');
+    R(x + 44, g - 14, 36, 14, '#e8c9a0'); R(x + 43, g - 15, 38, 2, '#c9a27a');
+    for (let j = 0; j < 5; j++) R(x + 47 + j * 6, g - 10, 3, 6, '#8a5a6a');
+  } else if (stage === 6) {                        // samurai land: pagoda and blossoms
+    sakura(x + 6, g); sakura(x + 70, g);
+    for (let j = 0; j < 3; j++) { R(x + 32 + 3 * j, g - 8 - 9 * j, 26 - 6 * j, 7, '#e8d6c0'); R(x + 30 + 3 * j, g - 10 - 9 * j, 30 - 6 * j, 2, '#4a3a5e'); }
+  } else {                                         // final island: ruins and treasure
+    R(x + 26, g - 6, 44, 6, '#d8c7a3');
+    for (let j = 0; j < 4; j++) R(x + 29 + j * 11, g - 20, 3, 14, '#efe2c4');
+    tri(x + 24, g - 20, 48, '#cdb27a'); R(x + 45, g - 4, 6, 4, '#ffd35a');
+    if (tick % 2) { R(x + 47, g - 8, 1, 3, '#fff6c8'); R(x + 46, g - 7, 3, 1, '#fff6c8'); }
+  }
+}
+// draw islands and landmarks as background moves
+function drawIsland(n, x, y, stage, loc, tick) {
+  if (n % 2 === 0) {
+    R(x, y, 90, 3, loc.land); R(x + 6, y - 4, 78, 4, loc.land); R(x + 14, y - 7, 56, 3, loc.land);
+    drawLandmark(stage, x + 4, y - 7, tick);
+  } else if (stage === 3) drawCloud(x + 30, y - 6, '#ffffff');
+  else {
+    R(x + 28, y, 34, 3, loc.land); R(x + 34, y - 3, 22, 3, loc.land);
+    R(x + 44, y - 13, 2, 10, '#7a5a3a'); R(x + 39, y - 15, 12, 2, '#3f8a4f'); R(x + 41, y - 17, 8, 2, '#5ea062');
+  }
+  R(x, y + 3, 90, 1, mix(loc.sea, '#000000', 0.25));
+}
+/* Pino: an ORIGINAL 14x19 pixel pirate with curly hair, a navy captain's hat,
+   a striped sailor shirt and a red sash. Each letter is a color, "." is see-through. */
+const HERO = [
+  '....kkkkk.....',
+  '...kNNNNNk....',
+  '..kNNNgNNNk...',
+  'kkNNNNNNNNNkk.',
+  '.cCcCcCcCcCc..',
+  'cCcksssssskcC.',
+  'CcCksEssEskCc.',
+  'cCcksssssskcC.',
+  '.cCkssmmsskC..',
+  '...kkssssk....',
+  '..kWWWWWWWWk..',
+  '..kLLLLLLLLk..',
+  '..kWWWWWWWWk..',
+  '..kRRRgRRRRk..',
+  '...kPPPPPPk...',
+  '...kPPkkPPk...',
+  '...kPPk.kPPk..',
+  '...kDDk.kDDk..',
+  '..kDDDk.kDDDk.'
+];
+// k outline, N hat, g gold, c/C curly hair, s skin, E eyes, m mouth,
+// W/L striped shirt, R red sash, P trousers, D boots
+const HERO_COLORS = { k:'#2b1a24', N:'#2c3a6b', g:'#f2c14e', c:'#3a2418', C:'#5e3a26', s:'#f0b182', E:'#2b1a24',
+  m:'#c98463', W:'#f4efe4', L:'#3d5fa8', R:'#c8323f', P:'#4a4560', D:'#7a4a2a' };
+// loop through sprite rows and columns, draw each colored pixel
+function drawSprite(x, y) {
+  for (let r = 0; r < HERO.length; r++) {
+    for (let c = 0; c < HERO[r].length; c++) { const color = HERO_COLORS[HERO[r][c]]; if (color) R(x + c, y + r, 1, 1, color); }
+  }
+}
+function drawArm(x, y, len) {                     // stretchy arm with a striped sleeve
+  R(x, y - 1, len + 1, 4, '#2b1a24'); R(x, y, len, 2, '#f4efe4');
+  for (let i = 2; i < len; i += 4) R(x + i, y, 2, 2, '#3d5fa8');
+  R(x + len - 1, y - 3, 7, 7, '#2b1a24'); R(x + len, y - 2, 5, 5, '#f0b182');
+  R(x + len + 1, y - 2, 1, 5, '#c98463'); R(x + len + 3, y - 2, 1, 5, '#c98463');
+}
+// Skull and crossbones (8x8): used on the pirate flag and the sail.
+function drawSkull(x, y, bone, bg) {
+  R(x + 1, y, 6, 3, bone);
+  R(x + 2, y + 1, 1, 1, bg); R(x + 5, y + 1, 1, 1, bg);
+  R(x + 2, y + 3, 4, 1, bone);
+  for (let k = 0; k < 8; k++) {
+    R(x + k, y + 4 + Math.floor(k / 2), 1, 1, bone);
+    R(x + 7 - k, y + 4 + Math.floor(k / 2), 1, 1, bone);
+  }
+}
+// draw pirate ship
+function drawBoat(sx, water, tick) {
+  R(sx, water - 7, 64, 1, '#c99a62'); R(sx, water - 6, 64, 3, '#8a5634'); R(sx + 2, water - 3, 60, 3, '#6e4229');
+  R(sx + 6, water, 52, 2, '#4f2e1d');
+  R(sx + 15, water - 54, 2, 47, '#5a3a26');                 // mast
+  R(sx + 4, water - 39, 24, 18, '#f4efe4'); R(sx + 4, water - 22, 24, 1, '#d8cfc0');   // sail
+  drawSkull(sx + 12, water - 35, '#2b1a24', '#f4efe4');
+  const fx = sx + 17, fy = water - 54;                       // black pirate flag, waving
+  R(fx, fy, 12, 10, '#1b1418');
+  if (tick % 2) R(fx + 12, fy + 1, 1, 8, '#1b1418'); else R(fx + 12, fy, 1, 7, '#1b1418');
+  drawSkull(fx + 2, fy + 1, '#f4efe4', '#1b1418');
+  R(sx + 64, water - 11, 5, 5, '#f2c14e');                   // figurehead
+}
+// higher rarity makes launch animation longer
+function launchTo(target, rank) {
+  if (reduceMotion.matches || target <= scene.shown) { scene.shown = target; scene.anim = null; return; }
+  scene.anim = { from: scene.shown, to: target, start: performance.now(), dur: 1500 + rank * 250, rank: Math.max(0, rank) };
+}
+// draw sky, sea, islands, ship and character each frame
+function draw(now, lift, arm, moving) {
+  const W = scene.w, H = scene.h, stage = placeIndex(scene.shown), loc = LOCATIONS[stage];
+  const cam = scene.shown * PX_PER_POINT, horizon = Math.round(H * 0.40), tick = Math.floor(now / 250);
+  const t = reduceMotion.matches ? 0 : now;
+  for (let i = 0; i < 8; i++) {                      // sky bands
+    const y0 = Math.floor(horizon * i / 8), y1 = Math.floor(horizon * (i + 1) / 8);
+    R(0, y0, W, y1 - y0, mix(loc.top, loc.sky, i / 7));
+  }
+  const sunX = Math.round(W * 0.8), sunY = Math.round(horizon * 0.5);
+  drawDisc(sunX, sunY, 11, mix(loc.sun, loc.sky, 0.55)); drawDisc(sunX, sunY, 8, loc.sun);
+  const cloudColor = mix(loc.sky, '#ffffff', 0.75);
+  for (let i = 0; i < 6; i++) drawCloud(wrap(i * 71 - cam * 0.08 - t * 0.003, W + 60) - 40, 14 + (i % 3) * 9, cloudColor);
+  const far = mix(loc.sea, loc.top, 0.4);            // distant mountains
+  for (let x = 0; x < W; x += 3) {
+    const wx = x + cam * 0.15;
+    const hgt = Math.max(0, Math.round(8 + 7 * Math.sin(wx * 0.021) + 5 * Math.sin(wx * 0.057 + 1.3)));
+    R(x, horizon - hgt, 3, hgt, far);
+  }
+  const seaH = H - horizon;                          // sea bands
+  for (let i = 0; i < 6; i++) {
+    const y0 = horizon + Math.floor(seaH * i / 6), y1 = horizon + Math.floor(seaH * (i + 1) / 6);
+    R(0, y0, W, y1 - y0, i === 0 ? mix(loc.sea, '#ffffff', 0.18) : mix(loc.sea, '#000000', (i - 1) * 0.06));
+  }
+  for (let k = 0; k < 10; k++) {                     // sun sparkle on the water
+    if ((k + tick) % 3 !== 0) R(sunX - 5 + ((k * 7 + tick) % 5), horizon + 2 + k * 3, 8 - (k % 3) * 2, 1, mix(loc.sun, loc.sea, 0.3));
+  }
+  const spacing = 170, shift = cam * 0.5, first = Math.floor(shift / spacing) - 1;
+  for (let n = first; n <= first + Math.ceil(W / spacing) + 2; n++) {
+    const x = Math.round(n * spacing - shift + 40);
+    if (x <= W + 10 && x >= -100) drawIsland(n, x, horizon + 4, stage, loc, tick);
+  }
+  const waveColor = mix(loc.sea, '#ffffff', 0.45), rowGap = Math.max(4, Math.floor(seaH / 9));
+  for (let i = 0; i < 40; i++) {
+    const row = i % 8;
+    R(wrap(i * 53 - cam * (0.6 + row * 0.15) - t * 0.01 * (1 + row * 0.2), W + 40) - 20, horizon + 8 + row * rowGap, 4 + (i % 3) * 3, 1, waveColor);
+  }
+  const bob = Math.round(Math.sin(t / 500) * 1.2), boatX = Math.round(W * 0.12), water = horizon + 22 + bob;
+  drawBoat(boatX, water, tick);
+  const heroX = boatX + 36, top = water - 7 - HERO.length - Math.round(lift);
+  if (moving) { for (let i = 0; i < 9; i++) R(heroX - 4 - ((i * 23 + Math.floor(now / 25)) % 60), top + 2 + ((i * 7) % 18), 5 + (i % 3) * 4, 1, 'rgba(255,255,255,0.75)'); }
+  drawArm(heroX + 11, top + 11, Math.round(arm));
+  drawSprite(heroX, top);
+  if (now < scene.sparkleUntil) {                    // gold sparkles for Deep Cuts and Pinoillions
+    for (let i = 0; i < 16; i++) {
+      const ang = i * 2.4 + now / 300, rad = 10 + ((i * 7 + Math.floor(now / 80)) % 18), s = i % 3 === 0 ? 2 : 1;
+      R(heroX + 7 + Math.cos(ang) * rad, top + 9 + Math.sin(ang) * rad, s, s, i % 2 ? '#ffe0a3' : '#ffffff');
+    }
+  }
+}
+// Animation: wind-up (arm stretches) -> slingshot forward (world scrolls) -> land.
+// update arm stretch, movement and location while launching
+function frame(now) {
+  let lift = 0, arm = 2, moving = false;
+  const a = scene.anim;
+  if (a) {
+    const p = clamp((now - a.start) / a.dur, 0, 1), windup = 0.3, reach = 20 + a.rank * 8;
+    if (p < windup) { arm = 2 + reach * easeOut(p / windup); scene.shown = a.from; }
+    else {
+      const u = (p - windup) / (1 - windup);
+      scene.shown = a.from + (a.to - a.from) * easeInOut(u);
+      arm = 2 + reach * (1 - easeOut(Math.min(1, u * 3)));
+      lift = Math.sin(Math.PI * u) * (8 + a.rank * 3);
+      moving = u < 0.95;
+    }
+    if (p >= 1) { scene.shown = a.to; scene.anim = null; }
+  }
+  draw(now, lift, arm, moving);
+  updateHud(scene.shown);
+  const key = stageKey(scene.shown);
+  if (key > scene.toastStage) { scene.toastStage = key; showToast(placeLabel(scene.shown)); }
+  requestAnimationFrame(frame);
+}
+
+/* ===== 11. EVENT LISTENERS & START-UP =================================== */
+// connect menu buttons to game modes
+$('modeClassic').addEventListener('click', function () { beginMode('classic'); });
+$('modeDaily').addEventListener('click', function () { beginMode('daily'); });
+$('modeInfinite').addEventListener('click', function () { beginMode('infinite'); });
+// connect answer input to checking function
+$('guessForm').addEventListener('submit', submitAnswer);
+$('answer').addEventListener('input', function () { clearSuggestion(); hideHouse(); if (!checking) say(''); });
+$('suggest').addEventListener('click', function () { if (pending && phase === 'play') acceptChecked(pending.result, pending.input); });
+$('houseRule').addEventListener('click', function () { if (phase === 'play' && houseText) endRound(makeResult(houseText, 10, { house:true })); });
+// connect hint, skip, next round buttons
+$('hint').addEventListener('click', useHint);
+$('skip').addEventListener('click', function () { endRound(null, 'Skipped'); });
+$('dock').addEventListener('click', dockNow);
+$('dockReveal').addEventListener('click', dockNow);
+$('next').addEventListener('click', goNext);
+$('restart').addEventListener('click', function () { beginMode(mode); });
+$('share').addEventListener('click', shareResult);
+$('menu').addEventListener('click', goMenu);
+// sound and help controls
+$('mute').addEventListener('click', toggleMute);
+$('helpBtn').addEventListener('click', openHelp);
+$('closeHelp').addEventListener('click', closeHelp);
+$('help').addEventListener('close', onHelpClosed);
+window.addEventListener('resize', resizeScene);
+// Enter: ignore held-down repeats; also starts / continues when no button is focused.
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return;
+  if (e.repeat) { e.preventDefault(); return; }
+  if ($('help').open) return;
+  const el = document.activeElement;
+  if (el && (el.tagName === 'BUTTON' || el.tagName === 'INPUT')) return;
+  if (phase === 'start') { e.preventDefault(); beginMode('classic'); }
+  else if (phase === 'result') { e.preventDefault(); beginMode(mode); }
+  else if (phase === 'reveal') { e.preventDefault(); goNext(); }
+});
+
+// show question count, answer count, online status
+$('bankInfo').textContent = QUESTIONS.length + ' questions \u00B7 ' + catSet.size + ' categories \u00B7 ' +
+  totalAnswers.toLocaleString() + ' listed answers \u00B7 Wikipedia check ' + (navigator.onLine ? 'on' : 'off (no internet)');
+$('mute').textContent = muted ? '\uD83D\uDD07' : '\uD83D\uDD0A';
+// set up main menu and start background animation
+buildTrack(); buildHelp(); showBest(); updateDailyNote(); resizeScene();
+show('start'); updateHud(0);
+requestAnimationFrame(frame);
+$('modeClassic').focus();
+</script>
+</body>
+</html>
